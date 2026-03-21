@@ -196,6 +196,7 @@ Build a **fully client-side, offline-capable web application** that runs a large
 | Persistence works | Closing and reopening browser retains all conversations and data |
 | Tool toggles work | User can enable/disable tools per agent and changes take effect immediately |
 | Mermaid diagrams render | Designer agent produces valid Mermaid that renders inline |
+| Excalidraw diagrams work | Designer agent generates Excalidraw JSON that renders in the interactive canvas |
 | Task management works | PM agent can create, list, update, and complete tasks |
 | Performance acceptable | UI stays responsive during inference; tokens stream visibly |
 | Truly working product | Not a demo -- all features function end-to-end as described |
@@ -212,19 +213,22 @@ Build a **fully client-side, offline-capable web application** that runs a large
 
 ---
 
-## Appendix A: Technology Decisions
+## Appendix A: Technology Stack (Finalized)
 
-| Component | Decision | Rationale |
-|-----------|----------|-----------|
-| LLM Runtime | **@mlc-ai/web-llm** | Apache 2.0 license, mature WebGPU support, built-in model caching, streaming, and OpenAI-compatible chat API. Best ecosystem for browser LLM inference. |
-| Model (Primary) | **Llama 3.2 1B/3B Instruct** or **Phi-3.5 Mini** | Permissive licenses (Llama: Meta Community License; Phi: MIT), good instruction following, small enough for browser. Offer both as options. |
-| Model (Alternative) | **SmolLM2 1.7B** or **Qwen2.5 1.5B** | Apache 2.0, smaller footprint, good for lower-end hardware. |
-| JS Sandbox | **iframe sandbox** with `sandbox="allow-scripts"` + `postMessage` API | Strongest isolation with minimal complexity. No access to parent DOM, storage, or network (without `allow-same-origin`). Well-understood security model. Web Workers lack DOM access needed for HTML preview. |
-| JS Sandbox (Alt) | **QuickJS WASM** (for pure JS execution without DOM) | Complete isolation via WASM boundary. Use for console-only JS execution. iframe for HTML/CSS/JS preview. |
-| Agentic Framework | **Custom lightweight framework** | Browser agentic frameworks are immature. A simple custom router + agent registry + tool system is more maintainable than adapting LangChain.js (heavy, server-oriented). ~500 lines of code. |
-| Diagram Rendering | **Mermaid.js** (MVP), Excalidraw (future) | Mermaid is lightweight (~300KB), MIT licensed, renders from text syntax that LLMs generate well. Excalidraw deferred due to bundle size and complexity. |
-| UI Framework | **React** with Vite | Ecosystem maturity, component libraries, Excalidraw compatibility (future). Vite for fast dev/build. |
-| Storage | **Dexie.js** (IndexedDB wrapper) + localStorage | Dexie provides clean async API over IndexedDB for conversations, tasks, artifacts. localStorage for lightweight preferences. |
-| Code Highlighting | **Prism.js** or **highlight.js** | Lightweight, no build complexity. |
-| Markdown | **react-markdown** or **marked** | For rendering agent text responses with formatting. |
-| Service Worker | **Workbox** (via Vite PWA plugin) | Reliable offline caching with minimal config. |
+| Component | Decision | License | Rationale |
+|-----------|----------|---------|-----------|
+| LLM Runtime (GPU) | **@mlc-ai/web-llm** | Apache 2.0 | Mature WebGPU support, built-in model caching, streaming, OpenAI-compatible chat API with function calling |
+| LLM Runtime (CPU) | **wllama** | MIT | llama.cpp compiled to WASM; CPU fallback for browsers without WebGPU |
+| Models | **1B-8B with 4-bit quantization** (Llama 3.2, Phi-3.5 Mini, SmolLM2, Qwen2.5) | Various permissive | User-selectable; small models for low-end hardware, larger for quality |
+| JS Sandbox (pure JS) | **quickjs-emscripten** (QuickJS WASM) | MIT | Complete WASM isolation for safe code execution; no DOM/network access |
+| JS Sandbox (HTML) | **iframe** with `sandbox="allow-scripts"` | N/A (browser API) | DOM rendering for HTML/CSS/JS preview; `postMessage` for communication |
+| Agentic Framework | **Custom** (agent registry + tool-calling loop + router) | N/A | Lightweight, no heavy dependencies; ~500 LOC |
+| Diagrams (structured) | **Mermaid.js** | MIT | Lightweight (~300KB), text-based syntax LLMs generate well |
+| Diagrams (freeform) | **@excalidraw/excalidraw** | MIT | React component, interactive editing, JSON-based format LLMs can produce |
+| UI Framework | **React** + **Vite** | MIT | Ecosystem maturity, Excalidraw compatibility, fast builds |
+| Styling | **Tailwind CSS** | MIT | Utility-first, rapid development, consistent design system |
+| State Management | **Zustand** | MIT | Lightweight, React-native, no boilerplate |
+| Persistence | **Dexie.js** (IndexedDB) + **localStorage** | Apache 2.0 / N/A | Dexie for structured data (conversations, tasks, artifacts); localStorage for preferences |
+| Code Highlighting | **Prism.js** or **highlight.js** | MIT | Lightweight syntax highlighting |
+| Markdown | **react-markdown** | MIT | Render agent responses with formatting |
+| Offline/PWA | **Workbox** (via vite-plugin-pwa) | MIT | Service worker caching for offline support |

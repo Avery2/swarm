@@ -20,10 +20,10 @@
 |                                          |                         |
 |  +--------------------+    +----------------------------------+   |
 |  |  LLM Engine        |    |    Persistence Layer              |   |
-|  |  (WebLLM /         |    |                                   |   |
-|  |   Transformers.js)  |    |  - IndexedDB (Dexie.js)          |   |
-|  |                     |    |  - Conversations, Agent State    |   |
-|  |  Runs in WebWorker  |    |  - Model Cache (Cache API)      |   |
+|  |  (@mlc-ai/web-llm) |    |                                   |   |
+|  |                     |    |  - IndexedDB (Dexie.js)          |   |
+|  |  - OpenAI-compat API|    |  - Conversations, Agent State    |   |
+|  |  - Runs in WebWorker|    |  - Model Cache (Cache API)      |   |
 |  +--------------------+    +----------------------------------+   |
 |                                                                   |
 |  +--------------------+    +----------------------------------+   |
@@ -49,8 +49,8 @@
 | Styling            | Tailwind CSS + shadcn/ui      | Rapid UI, accessible components              |
 | State Management   | Zustand                       | Lightweight, no boilerplate, middleware support |
 | Persistence        | IndexedDB via Dexie.js        | Structured storage, large capacity, indexing  |
-| LLM Runtime        | @mlc-ai/web-llm (primary)     | WebGPU-accelerated, wide model support       |
-| LLM Fallback       | @huggingface/transformers     | WASM fallback for non-WebGPU browsers        |
+| LLM Runtime        | @mlc-ai/web-llm               | Apache 2.0, WebGPU, OpenAI-compatible API, Web Worker |
+| LLM Fallback       | @huggingface/transformers     | WASM fallback for non-WebGPU browsers (future)|
 | Code Sandbox (JS)  | quickjs-emscripten (QuickJS WASM)   | True isolation, ~500KB, no DOM/network access |
 | Code Sandbox (HTML)| iframe (sandbox attr) + postMessage | HTML/CSS preview rendering in isolation |
 | Code Editor        | Monaco Editor                       | VS Code-quality editing, syntax highlight |
@@ -379,7 +379,8 @@ The QuickJS sandbox pattern can be complemented with Pyodide (Python in WASM) fo
 ### 8.2 Excalidraw
 
 - Use `@excalidraw/excalidraw` React component
-- LLM generates Excalidraw scene JSON (elements array) via the `render_excalidraw` tool
+- LLM generates Excalidraw element JSON via the `render_excalidraw` tool
+- Programmatic update via `excalidrawAPI.updateScene({ elements })` with JSON element array
 - User can interactively edit after generation
 - Scene state saved to IndexedDB as an artifact
 
@@ -616,8 +617,8 @@ interface LLMRequest {
 **Recommendation: Custom lightweight framework** -- existing browser-side agentic frameworks (LangChain.js, LlamaIndex.TS) are designed for server-side Node.js and bring heavy dependencies, complex abstractions, and API-key-oriented patterns that don't fit a fully client-side architecture. A custom ~500-line orchestrator is simpler and more maintainable.
 
 **Design tool libraries:**
-- **Mermaid.js** (MIT): Mature, well-documented, renders to SVG. ~200KB gzipped. Use for MVP.
-- **@excalidraw/excalidraw** (MIT): Full React component, programmatic API for scene manipulation. ~500KB gzipped. Use for v2 / future scope.
+- **Mermaid.js** (MIT): Mature, well-documented, renders to SVG. ~200KB gzipped. Text-based diagrams.
+- **@excalidraw/excalidraw** (MIT): Full React component, programmatic API via `updateScene()` with JSON elements. ~500KB gzipped. Freeform diagrams. Both included in MVP.
 
 **State management:**
 - **Dexie.js** (Apache 2.0): Best IndexedDB wrapper. Promise-based, schema versioning, live queries, ~15KB gzipped.
