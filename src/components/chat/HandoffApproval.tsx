@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import posthog from 'posthog-js';
 import type { AgentType, HandoffProposal } from '@/types/agent';
 import { agentDefinitions } from '@/agents/definitions';
 import {
@@ -145,7 +146,7 @@ export function HandoffApproval({
             <div className="flex items-center gap-2 flex-wrap">
               {/* Approve once */}
               <button
-                onClick={() => onApprove(proposal, 'once')}
+                onClick={() => { posthog.capture('handoff_approved', { from_agent: proposal.fromAgent, to_agent: proposal.toAgent, tier: 'once' }); onApprove(proposal, 'once'); }}
                 className="flex items-center gap-1.5 rounded-lg bg-success-500/15 px-3 py-1.5 text-xs font-medium text-success-400 hover:bg-success-500/25 transition-colors"
                 title="Approve this handoff only"
               >
@@ -155,7 +156,7 @@ export function HandoffApproval({
 
               {/* Approve route */}
               <button
-                onClick={() => onApprove(proposal, 'route')}
+                onClick={() => { posthog.capture('handoff_approved', { from_agent: proposal.fromAgent, to_agent: proposal.toAgent, tier: 'route' }); onApprove(proposal, 'route'); }}
                 className="flex items-center gap-1.5 rounded-lg bg-primary-500/10 px-3 py-1.5 text-xs font-medium text-primary-400 hover:bg-primary-500/20 transition-colors"
                 title={`Always auto-approve ${fromName} to ${toName}`}
               >
@@ -165,7 +166,7 @@ export function HandoffApproval({
 
               {/* Approve all */}
               <button
-                onClick={() => onApprove(proposal, 'all')}
+                onClick={() => { posthog.capture('handoff_approved', { from_agent: proposal.fromAgent, to_agent: proposal.toAgent, tier: 'all' }); onApprove(proposal, 'all'); }}
                 className="flex items-center gap-1.5 rounded-lg bg-surface-overlay px-3 py-1.5 text-xs font-medium text-text-secondary hover:bg-surface-inset hover:text-text-primary transition-colors"
                 title="Auto-approve all future handoffs"
               >
@@ -175,7 +176,7 @@ export function HandoffApproval({
 
               {/* Reject */}
               <button
-                onClick={() => onReject(proposal)}
+                onClick={() => { posthog.capture('handoff_rejected', { from_agent: proposal.fromAgent, to_agent: proposal.toAgent }); onReject(proposal); }}
                 className="flex items-center gap-1.5 rounded-lg bg-danger-500/10 px-3 py-1.5 text-xs font-medium text-danger-400 hover:bg-danger-500/20 transition-colors"
               >
                 <X size={12} />

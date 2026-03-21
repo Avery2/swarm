@@ -20,7 +20,12 @@ const AGENT_BORDER: Record<AgentType, string> = {
   designer: 'focus-within:border-agent-designer/40',
 };
 
-export function ChatInput() {
+interface ChatInputProps {
+  placeholderOverride?: string;
+  variant?: 'default' | 'manager';
+}
+
+export function ChatInput({ placeholderOverride, variant = 'default' }: ChatInputProps) {
   const [value, setValue] = useState('');
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const activeAgent = useAppStore((s) => s.activeAgent);
@@ -54,11 +59,13 @@ export function ChatInput() {
     textarea.style.height = Math.min(textarea.scrollHeight, 200) + 'px';
   };
 
+  const isManager = variant === 'manager';
+
   return (
-    <div className="border-t border-border bg-surface px-4 py-3">
-      <div className="mx-auto max-w-3xl">
+    <div className={`border-t border-border bg-surface px-4 ${isManager ? 'py-4' : 'py-3'}`}>
+      <div className={isManager ? 'mx-auto' : 'mx-auto max-w-3xl'}>
         <div
-          className={`flex items-end gap-2 rounded-xl border border-border bg-surface-raised px-3 py-2 transition-colors ${AGENT_BORDER[activeAgent]}`}
+          className={`flex items-end gap-2 rounded-xl border border-border bg-surface-raised px-3 ${isManager ? 'py-3' : 'py-2'} transition-colors ${AGENT_BORDER[activeAgent]}`}
         >
           <textarea
             ref={textareaRef}
@@ -66,16 +73,16 @@ export function ChatInput() {
             onChange={(e) => setValue(e.target.value)}
             onKeyDown={handleKeyDown}
             onInput={handleInput}
-            placeholder={AGENT_PLACEHOLDER[activeAgent]}
+            placeholder={placeholderOverride ?? AGENT_PLACEHOLDER[activeAgent]}
             rows={1}
-            className="flex-1 resize-none bg-transparent text-sm text-text-primary placeholder:text-text-tertiary outline-none"
+            className={`flex-1 resize-none bg-transparent text-text-primary placeholder:text-text-tertiary outline-none ${isManager ? 'text-sm' : 'text-sm'}`}
           />
           <button
             onClick={handleSend}
             disabled={!value.trim() || isThinking || (llmStatus !== 'ready' && llmStatus !== 'generating')}
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary-600 text-white transition-colors hover:bg-primary-500 disabled:opacity-30 disabled:hover:bg-primary-600"
+            className={`flex shrink-0 items-center justify-center rounded-lg bg-primary-600 text-white transition-colors hover:bg-primary-500 disabled:opacity-30 disabled:hover:bg-primary-600 ${isManager ? 'h-8 w-8' : 'h-7 w-7'}`}
           >
-            <SendHorizonal size={14} />
+            <SendHorizonal size={isManager ? 16 : 14} />
           </button>
         </div>
         <p className="mt-1.5 text-center text-2xs text-text-tertiary">

@@ -5,6 +5,7 @@ import { createConversationSlice, type ConversationSlice } from './slices/conver
 import { createLLMSlice, type LLMSlice } from './slices/llm-slice';
 import { createDecisionSlice, type DecisionSlice } from './slices/decision-slice';
 import { requestPersistentStorage } from '../db/schema';
+import posthog from 'posthog-js';
 
 export type AppStore = UISlice & AgentSlice & ConversationSlice & LLMSlice & DecisionSlice;
 
@@ -21,6 +22,7 @@ export const useAppStore = create<AppStore>()((...a) => ({
  * most recent conversation (or null if none exists).
  */
 export function switchAgent(agent: AppStore['activeAgent']): void {
+  posthog.capture('agent_switched', { agent_type: agent });
   const state = useAppStore.getState();
   state.setActiveAgent(agent);
 

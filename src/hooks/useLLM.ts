@@ -1,6 +1,7 @@
 import { useCallback, useRef } from 'react';
 import { useAppStore } from '@/store/app-store';
 import { getSharedProvider } from '@/llm/provider-singleton';
+import posthog from 'posthog-js';
 import type { LLMRequest, LLMStreamChunk } from '@/llm/engine';
 import { clearSpecificModelCache, checkStorageForDownload } from '@/utils/storage-cleanup';
 
@@ -47,6 +48,7 @@ export function useLLM() {
 
       setLLMModelName(modelId);
       setLLMStatus('ready');
+      posthog.capture('model_loaded', { model_id: modelId });
       localStorage.setItem('swarm-last-model', modelId);
 
       // After successful load, clean up previous model cache if it was a switch

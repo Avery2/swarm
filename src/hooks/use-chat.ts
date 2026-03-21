@@ -5,6 +5,7 @@ import { LLMChatAdapter } from '@/llm/llm-chat-adapter';
 import { getSharedProvider } from '@/llm/provider-singleton';
 import { RealToolExecutor } from '@/tools/executor';
 import { nanoid } from 'nanoid';
+import posthog from 'posthog-js';
 import type { HandoffProposal } from '@/types/agent';
 import type { Message } from '@/types/message';
 import type { Decision } from '@/types/decision';
@@ -37,6 +38,8 @@ export function useChat() {
     if (!convId) {
       convId = store.createConversation(text.slice(0, 40), activeAgent);
     }
+
+    posthog.capture('message_sent', { agent_type: activeAgent });
 
     // Add user message
     const userMsg: Message = {

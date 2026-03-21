@@ -1,23 +1,37 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useAppStore, switchAgent } from '../../store/app-store';
 import { AgentCard } from './AgentCard';
 import { ActivityFeed, type FeedItem } from './ActivityFeed';
 import { DetailPanel } from './DetailPanel';
 import { WorkspacePanel } from '../artifacts/WorkspacePanel';
 import { DecisionBadge } from './DecisionBadge';
+import { MessageList } from '../chat/MessageList';
+import { ChatInput } from '../chat/ChatInput';
 import type { AgentType } from '../../types/agent';
-import { Bot, Settings, Cpu } from 'lucide-react';
+import { Bot, Settings, Cpu, Briefcase } from 'lucide-react';
 
-const AGENT_IDS: AgentType[] = ['manager', 'coder', 'pm', 'designer', 'general'];
+const SPECIALIST_IDS: AgentType[] = ['coder', 'pm', 'designer', 'general'];
 
 export function MissionControl() {
   const agentState = useAppStore((s) => s.agentState);
   const setSettingsOpen = useAppStore((s) => s.setSettingsOpen);
   const llmModelName = useAppStore((s) => s.llmModelName);
   const llmStatus = useAppStore((s) => s.llmStatus);
-
   const conversations = useAppStore((s) => s.conversations);
-  const [selectedAgent, setSelectedAgent] = useState<AgentType | null>(null);
+  const activeAgent = useAppStore((s) => s.activeAgent);
+  const [selectedSpecialist, setSelectedSpecialist] = useState<AgentType | null>(null);
+
+  // Ensure manager is always the active agent on mount and when detail panel closes
+  useEffect(() => {
+    if (!selectedSpecialist && activeAgent !== 'manager') {
+      switchAgent('manager');
+    }
+  }, [selectedSpecialist, activeAgent]);
+
+  // On first mount, ensure manager is active
+  useEffect(() => {
+    switchAgent('manager');
+  }, []);
 
   const feedItems = useMemo(() => {
     const items: FeedItem[] = [];
@@ -56,10 +70,28 @@ export function MissionControl() {
     return items.slice(0, 50);
   }, [conversations]);
 
-  const handleAgentClick = (agentId: AgentType) => {
-    setSelectedAgent(agentId);
+  const handleSpecialistClick = (agentId: AgentType) => {
+    setSelectedSpecialist(agentId);
     switchAgent(agentId);
   };
+
+  const handleDetailClose = () => {
+    setSelectedSpecialist(null);
+    switchAgent('manager');
+  };
+
+  const managerState = agentState.manager;
+  const managerStatusLabel = managerState.isThinking
+    ? 'Thinking'
+    : managerState.currentIteration > 0
+      ? 'Working'
+      : 'Online';
+
+  const managerDotClass = managerState.isThinking
+    ? 'w-2 h-2 rounded-full bg-warning-400 animate-pulse-dot'
+    : managerState.currentIteration > 0
+      ? 'w-2 h-2 rounded-full bg-success-400'
+      : 'w-2 h-2 rounded-full bg-success-400';
 
   const statusColor =
     llmStatus === 'ready'
@@ -79,6 +111,7 @@ export function MissionControl() {
             <Bot size={14} className="text-white" />
           </div>
           <span className="text-sm font-semibold text-text-primary tracking-tight">Swarm</span>
+          <span className="text-2xs text-text-tertiary ml-1">v0.1.0</span>
         </div>
         <div className="flex items-center gap-3">
           <span className={`flex items-center gap-1.5 text-2xs ${statusColor}`}>
@@ -94,46 +127,92 @@ export function MissionControl() {
         </div>
       </header>
 
-      {/* Mission control split */}
-      <div className="flex h-[calc(100dvh-3rem)] overflow-hidden">
-        {/* Dashboard side */}
-        <div className="flex-1 overflow-y-auto p-6 min-w-0">
-          <div className="flex items-center gap-3 mb-4">
-            <h2 className="text-lg font-semibold text-text-primary">Team Dashboard</h2>
-            <DecisionBadge />
+      {/* Main split layout */}
+      <div className="flex flex-1 overflow-hidden">
+        {/* LEFT: Manager Chat (60-65%) */}
+        <div className="flex flex-col w-[63%] min-w-0 border-r border-border-subtle">
+          {/* Manager header */}
+          <div className="flex items-center gap-3 px-4 py-3 border-b border-border-subtle bg-surface shrink-0">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg border bg-primary-500/15 text-primary-400 border-primary-400/20">
+              <Briefcase size={16} />
+            </span>
+            <div className="flex-1">
+              <div className="flex items-center gap-2">
+                <span className="text-sm font-semibold text-text-primary">Manager</span>
+                <span className={managerDotClass} />
+                <span className="text-2xs text-text-tertiary">{managerStatusLabel}</span>
+                <DecisionBadge />
+              </div>
+              <p className="text-2xs text-text-tertiary">Primary team coordinator</p>
+            </div>
           </div>
 
-          {/* Agent grid */}
-          <div className="grid grid-cols-2 gap-4 max-md:grid-cols-1">
-            {AGENT_IDS.map((agentId) => (
-              <AgentCard
-                key={agentId}
-                agentId={agentId}
-                state={agentState[agentId]}
-                isSelected={selectedAgent === agentId}
-                toolCount={0}
-                tokenCount={0}
-                maxTokens={4096}
-                onClick={() => handleAgentClick(agentId)}
-              />
-            ))}
+          {/* Manager messages */}
+          <div className="flex flex-1 flex-col overflow-hidden">
+            <MessageList />
+            <ManagerChatInput />
           </div>
-
-          {/* Artifacts workspace */}
-          <WorkspacePanel />
-
-          {/* Activity feed */}
-          <ActivityFeed items={feedItems} />
         </div>
 
-        {/* Detail panel */}
-        {selectedAgent && (
+        {/* RIGHT: Side Panel (35-40%) */}
+        <div className="flex flex-col w-[37%] min-w-0 overflow-y-auto bg-surface-inset">
+          {/* Specialist Agent Cards */}
+          <div className="p-4 pb-2">
+            <h3 className="text-xs font-semibold text-text-tertiary uppercase tracking-wider mb-3">Specialist Agents</h3>
+            <div className="grid grid-cols-2 gap-2">
+              {SPECIALIST_IDS.map((agentId) => (
+                <AgentCard
+                  key={agentId}
+                  agentId={agentId}
+                  state={agentState[agentId]}
+                  isSelected={selectedSpecialist === agentId}
+                  toolCount={0}
+                  tokenCount={0}
+                  maxTokens={4096}
+                  onClick={() => handleSpecialistClick(agentId)}
+                />
+              ))}
+            </div>
+          </div>
+
+          {/* Activity Feed */}
+          <div className="px-4 pb-2">
+            <ActivityFeed items={feedItems} />
+          </div>
+
+          {/* Workspace / Artifacts */}
+          <div className="px-4 pb-4">
+            <WorkspacePanel />
+          </div>
+        </div>
+
+        {/* Specialist Detail Panel (overlay) */}
+        {selectedSpecialist && (
           <DetailPanel
-            agentId={selectedAgent}
-            onClose={() => setSelectedAgent(null)}
+            agentId={selectedSpecialist}
+            onClose={handleDetailClose}
           />
         )}
       </div>
+
+      {/* Status bar */}
+      <footer className="flex h-7 shrink-0 items-center justify-between border-t border-border bg-surface px-4">
+        <span className={`flex items-center gap-1.5 text-2xs ${statusColor}`}>
+          <Cpu size={10} />
+          {llmModelName || 'No model loaded'}
+        </span>
+        <span className="text-2xs text-text-tertiary">
+          {llmStatus === 'ready' ? 'Ready' : llmStatus === 'loading' ? 'Loading...' : llmStatus === 'generating' ? 'Generating...' : llmStatus}
+        </span>
+      </footer>
     </div>
   );
+}
+
+/**
+ * Specialized ChatInput for the Manager — larger, distinct placeholder.
+ * This is a thin wrapper that ensures the store's activeAgent is 'manager'.
+ */
+function ManagerChatInput() {
+  return <ChatInput placeholderOverride="Talk to your team..." variant="manager" />;
 }
