@@ -64,7 +64,12 @@ async function getCacheSize(cacheName: string): Promise<number> {
 async function getWebLLMCacheNames(): Promise<string[]> {
   try {
     const allCaches = await caches.keys();
-    return allCaches.filter((name) => name.startsWith('webllm'));
+    const webllmCaches = allCaches.filter((name) => name.startsWith('webllm'));
+    if (webllmCaches.length > 0 || allCaches.length > 0) {
+      console.log('[swarm] All browser caches:', allCaches);
+      console.log('[swarm] Web-LLM caches:', webllmCaches);
+    }
+    return webllmCaches;
   } catch {
     return [];
   }
@@ -77,6 +82,7 @@ export async function listCachedModels(): Promise<CachedModelInfo[]> {
   const results = await Promise.all(
     RECOMMENDED_MODELS.map(async (model) => {
       const cached = await hasModelInCache(model.id).catch(() => false);
+      console.log(`[swarm] hasModelInCache("${model.id}"): ${cached}`);
       let cacheBytes: number | null = null;
 
       if (cached) {
@@ -119,8 +125,13 @@ export async function getTotalCacheSize(): Promise<{ bytes: number; formatted: s
 
 /** Delete all web-llm model caches. */
 export async function clearAllModelCaches(): Promise<void> {
-  const cacheNames = await getWebLLMCacheNames();
-  await Promise.all(cacheNames.map((name) => caches.delete(name)));
+  // Get ALL caches (not just webllm-prefixed) to catch orphaned entries
+  const allCacheNames = await caches.keys();
+  const webllmRelated = allCacheNames.filter(
+    (name) => name.startsWith('webllm') || name.includes('mlc') || name.includes('MLC'),
+  );
+  console.log('[swarm] Clearing all webllm-related caches:', webllmRelated);
+  await Promise.all(webllmRelated.map((name) => caches.delete(name)));
   // Also use web-llm's API for each known model
   for (const model of RECOMMENDED_MODELS) {
     try {
@@ -129,10 +140,26 @@ export async function clearAllModelCaches(): Promise<void> {
       // Ignore errors for models not in cache
     }
   }
+  // Clear web-llm's IndexedDB entries too
+  try {
+    const dbs = await indexedDB.databases();
+    const webllmDBs = dbs.filter((db) => db.name && (db.name.includes('webllm') || db.name.includes('mlc-')));
+    for (const db of webllmDBs) {
+      if (db.name) {
+        console.log(`[swarm] Deleting IndexedDB: ${db.name}`);
+        indexedDB.deleteDatabase(db.name);
+      }
+    }
+  } catch {
+    // indexedDB.databases() not available in all browsers
+  }
+  const remaining = await caches.keys();
+  console.log('[swarm] Caches after clear:', remaining);
 }
 
 /** Delete a specific model's cache. */
 export async function clearSpecificModelCache(modelId: string): Promise<void> {
+  console.log(`[swarm] Clearing cache for model: ${modelId}`);
   await deleteModelAllInfoInCache(modelId);
   // Also clean up any related Cache API entries
   try {

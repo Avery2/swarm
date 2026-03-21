@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback } from 'react';
-import { Bot, AlertTriangle, RefreshCw, Download, HardDrive, X, Check, Trash2, Loader2 } from 'lucide-react';
+import { Bot, AlertTriangle, RefreshCw, Download, HardDrive, X, Check, Trash2, Loader2, Play } from 'lucide-react';
 import type { LLMStatus } from '../../store/slices/llm-slice';
 import {
   getStorageUsage,
@@ -73,8 +73,10 @@ export function ModelLoadingOverlay({
   const handleClearModel = async (modelId: string) => {
     setClearing(true);
     try {
+      console.log(`[swarm] UI: clearing model cache for ${modelId}`);
       await clearSpecificModelCache(modelId);
       await refreshStorageInfo();
+      console.log('[swarm] UI: model cache cleared successfully');
     } finally {
       setClearing(false);
     }
@@ -83,8 +85,10 @@ export function ModelLoadingOverlay({
   const handleClearAll = async () => {
     setClearing(true);
     try {
+      console.log('[swarm] UI: clearing all cached data');
       await clearAllModelCaches();
       await refreshStorageInfo();
+      console.log('[swarm] UI: all caches cleared successfully');
     } finally {
       setClearing(false);
     }
@@ -161,11 +165,15 @@ export function ModelLoadingOverlay({
               </p>
             )}
 
-            {/* Show cached models if storage is tight and there are cached models to clear */}
-            {showStorageWarning && cachedModels.length > 0 && (
-              <div className="mt-4 rounded-lg border border-warning-500/30 bg-warning-500/5 p-3 text-left">
-                <p className="text-xs font-medium text-warning-300 mb-2">
-                  Free up space by clearing cached models:
+            {/* Show cached models — always visible when models are cached */}
+            {cachedModels.length > 0 && (
+              <div className={`mt-4 rounded-lg border p-3 text-left ${
+                showStorageWarning
+                  ? 'border-warning-500/30 bg-warning-500/5'
+                  : 'border-border bg-surface-raised'
+              }`}>
+                <p className={`text-xs font-medium mb-2 ${showStorageWarning ? 'text-warning-300' : 'text-text-secondary'}`}>
+                  {showStorageWarning ? 'Free up space by clearing cached models:' : 'Cached models:'}
                 </p>
                 <div className="flex flex-col gap-1.5">
                   {cachedModels.map((m) => (
@@ -176,7 +184,7 @@ export function ModelLoadingOverlay({
                       <button
                         onClick={() => handleClearModel(m.modelId)}
                         disabled={clearing}
-                        className="shrink-0 ml-2 flex items-center gap-1 rounded px-2 py-0.5 text-2xs text-warning-300 hover:bg-warning-500/10 disabled:opacity-40"
+                        className="shrink-0 ml-2 flex items-center gap-1 rounded px-2 py-0.5 text-2xs text-text-tertiary hover:bg-surface-overlay hover:text-text-secondary disabled:opacity-40"
                       >
                         <Trash2 size={10} />
                         Clear
@@ -184,16 +192,14 @@ export function ModelLoadingOverlay({
                     </div>
                   ))}
                 </div>
-                {cachedModels.length > 1 && (
-                  <button
-                    onClick={handleClearAll}
-                    disabled={clearing}
-                    className="mt-2 flex items-center gap-1 rounded px-2 py-1 text-2xs text-warning-300 hover:bg-warning-500/10 disabled:opacity-40"
-                  >
-                    {clearing ? <Loader2 size={10} className="animate-spin" /> : <Trash2 size={10} />}
-                    Clear all cached models
-                  </button>
-                )}
+                <button
+                  onClick={handleClearAll}
+                  disabled={clearing}
+                  className="mt-2 flex items-center gap-1 rounded px-2 py-1 text-2xs text-danger-300 hover:bg-danger-500/10 disabled:opacity-40"
+                >
+                  {clearing ? <Loader2 size={10} className="animate-spin" /> : <Trash2 size={10} />}
+                  Clear all cached data
+                </button>
               </div>
             )}
 
@@ -201,12 +207,23 @@ export function ModelLoadingOverlay({
               onClick={onStart}
               className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-primary-600 px-4 py-3 text-sm font-medium text-white hover:bg-primary-500 transition-colors"
             >
-              <Download size={16} />
-              Download & Start
+              {cachedModels.length > 0 ? (
+                <>
+                  <Play size={16} />
+                  Start
+                </>
+              ) : (
+                <>
+                  <Download size={16} />
+                  Download & Start
+                </>
+              )}
             </button>
 
             <p className="mt-3 text-2xs text-text-tertiary">
-              No data leaves your device. The model is cached for instant loading on future visits.
+              {cachedModels.length > 0
+                ? 'A cached model is available. No download needed.'
+                : 'No data leaves your device. The model is cached for instant loading on future visits.'}
             </p>
           </>
         )}

@@ -10,6 +10,7 @@ import { ModelLoadingOverlay } from '../components/onboarding/ModelLoadingOverla
 import { useLLM } from '../hooks/useLLM';
 import { checkWebGPUSupport, RECOMMENDED_MODELS } from '../llm/engine';
 import { checkStorageForDownload } from '../utils/storage-cleanup';
+import { hasModelInCache } from '@mlc-ai/web-llm';
 import type { AgentType } from '../types/agent';
 import { AlertTriangle } from 'lucide-react';
 
@@ -25,6 +26,7 @@ export function App() {
   const [webGPUError, setWebGPUError] = useState<string | null>(null);
   const { loadModel, unload } = useLLM();
   const autoLoadAttempted = useRef(false);
+  const [autoLoadSkipped, setAutoLoadSkipped] = useState(false);
 
   // Apply theme class on mount
   useEffect(() => {
@@ -48,21 +50,33 @@ export function App() {
     const lastModel = localStorage.getItem('swarm-last-model');
     if (lastModel) {
       autoLoadAttempted.current = true;
-      // Check storage before auto-loading to avoid filling disk
-      checkStorageForDownload(4 * 1024 * 1024 * 1024).then((check) => {
-        if (check.hasSpace) {
-          loadModel(lastModel);
-        } else {
-          console.warn(
-            `[swarm] Skipping auto-load: only ${(check.availableBytes / (1024 * 1024 * 1024)).toFixed(1)} GB available`,
-          );
-          // Stay idle — the overlay will show and let user manage caches
-        }
-      });
+      // Check if model is already cached — if so, skip the storage guard entirely
+      hasModelInCache(lastModel)
+        .catch(() => false)
+        .then(async (cached) => {
+          if (cached) {
+            console.log(`[swarm] Model "${lastModel}" found in cache, loading directly`);
+            loadModel(lastModel);
+            return;
+          }
+          // Model not cached — check storage before downloading
+          const check = await checkStorageForDownload(4 * 1024 * 1024 * 1024);
+          if (check.hasSpace) {
+            console.log(`[swarm] Model "${lastModel}" not cached but space available, downloading`);
+            loadModel(lastModel);
+          } else {
+            console.warn(
+              `[swarm] Skipping auto-load: model not cached and only ${(check.availableBytes / (1024 * 1024 * 1024)).toFixed(1)} GB available`,
+            );
+            setAutoLoadSkipped(true);
+          }
+        });
+    } else {
+      console.log('[swarm] No previous model found in localStorage (first visit)');
     }
   }, [llmStatus, loadModel]);
 
-  const needsSetup = llmStatus === 'idle' && !localStorage.getItem('swarm-last-model');
+  const needsSetup = llmStatus === 'idle' && (!localStorage.getItem('swarm-last-model') || autoLoadSkipped);
 
   // Keyboard shortcuts: Cmd+1..5 for agent switching
   useEffect(() => {

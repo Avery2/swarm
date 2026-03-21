@@ -4,6 +4,7 @@ import { getSharedProvider } from '@/llm/provider-singleton';
 import posthog from 'posthog-js';
 import type { LLMRequest, LLMStreamChunk } from '@/llm/engine';
 import { clearSpecificModelCache, checkStorageForDownload } from '@/utils/storage-cleanup';
+import { hasModelInCache } from '@mlc-ai/web-llm';
 
 function getProvider() {
   return getSharedProvider();
@@ -33,13 +34,19 @@ export function useLLM() {
       setLLMProgress(0);
       setLLMError(null);
 
-      // Check storage before downloading — assume ~4GB for most models
-      const estimatedBytes = 4 * 1024 * 1024 * 1024;
-      const storageCheck = await checkStorageForDownload(estimatedBytes);
-      if (!storageCheck.hasSpace && previousModelId && previousModelId !== modelId) {
-        // Auto-clear the previous model to free space
-        console.log(`[swarm] Low storage: clearing previous model cache (${previousModelId})`);
-        await clearSpecificModelCache(previousModelId);
+      // Skip storage check if model is already cached
+      const modelCached = await hasModelInCache(modelId).catch(() => false);
+      console.log(`[swarm] Loading model "${modelId}", cached: ${modelCached}`);
+
+      if (!modelCached) {
+        // Only check storage for models that need downloading
+        const estimatedBytes = 4 * 1024 * 1024 * 1024;
+        const storageCheck = await checkStorageForDownload(estimatedBytes);
+        console.log(`[swarm] Storage check: ${(storageCheck.availableBytes / (1024 * 1024 * 1024)).toFixed(1)} GB available, need ${(storageCheck.needed / (1024 * 1024 * 1024)).toFixed(1)} GB`);
+        if (!storageCheck.hasSpace && previousModelId && previousModelId !== modelId) {
+          console.log(`[swarm] Low storage: clearing previous model cache (${previousModelId})`);
+          await clearSpecificModelCache(previousModelId);
+        }
       }
 
       await provider.load(modelId, (progress, _text) => {
@@ -48,8 +55,10 @@ export function useLLM() {
 
       setLLMModelName(modelId);
       setLLMStatus('ready');
+      console.log(`[swarm] Model "${modelId}" loaded successfully`);
       posthog.capture('model_loaded', { model_id: modelId });
       localStorage.setItem('swarm-last-model', modelId);
+      console.log(`[swarm] Saved last model to localStorage: ${modelId}`);
 
       // After successful load, clean up previous model cache if it was a switch
       if (previousModelId && previousModelId !== modelId) {
