@@ -54,12 +54,12 @@ Build a **fully client-side, offline-capable web application** that runs a large
 - **FR-LLM-1**: Run an LLM entirely in-browser using **@mlc-ai/web-llm** (Apache 2.0) with WebGPU acceleration
 - **FR-LLM-2**: Support model loading with progress indication (download + initialization)
 - **FR-LLM-3**: Stream tokens to the UI as they are generated via web-llm's OpenAI-compatible chat completion API
-- **FR-LLM-4**: Allow model selection from available 1B-8B parameter models with 4-bit quantization (e.g., Llama 3.2, Phi-3.5 Mini, SmolLM2, Qwen2.5)
+- **FR-LLM-4**: Allow model selection from available 1B-8B parameter models with 4-bit quantization. Recommended: **Phi 3.5 Mini** (~71 tok/s, fastest) and **Llama 3.1 8B q4** (~41 tok/s, best quality). Also support SmolLM2, Qwen2.5 for smaller footprint
 - **FR-LLM-5**: Cache model weights in browser storage (Cache API / IndexedDB) to avoid re-downloading
 - **FR-LLM-6**: Provide **wllama** as a CPU/WASM fallback for browsers without WebGPU support
 
-### 3.2 Agentic Framework (Custom)
-- **FR-AGT-1**: Custom lightweight agent framework with tool-calling loop (no external framework dependency)
+### 3.2 Agentic Framework (Custom, ~100-200 LOC)
+- **FR-AGT-1**: Custom lightweight tool-calling loop: prompt LLM -> parse tool calls -> execute tools -> feed results back -> repeat. No external framework (LangChain.js requires Node APIs; Vercel AI SDK is server-oriented)
 - **FR-AGT-2**: Support multiple agent types, each with distinct system prompts and tool sets
 - **FR-AGT-3**: Implement agent handoff protocol -- one agent can delegate to another with context
 - **FR-AGT-4**: Maintain conversation context per agent and across handoffs
@@ -69,11 +69,13 @@ Build a **fully client-side, offline-capable web application** that runs a large
 
 ### 3.3 Coder Agent
 - **FR-COD-1**: Generate JavaScript/HTML/CSS code from natural language prompts
-- **FR-COD-2**: Execute pure JavaScript in a **QuickJS WASM sandbox** (quickjs-emscripten) for complete isolation
-- **FR-COD-3**: Preview HTML/CSS/JS in a **sandboxed iframe** (`sandbox="allow-scripts"`, no `allow-same-origin`) with `postMessage` communication
-- **FR-COD-4**: Display code with syntax highlighting
-- **FR-COD-5**: Show execution results (console output, rendered HTML preview, errors)
-- **FR-COD-6**: Tools: code execution (QuickJS), HTML preview (iframe), code formatting, snippet saving
+- **FR-COD-2**: Execute pure JavaScript in a **QuickJS WASM sandbox** (quickjs-emscripten, ~564KB). Uses `vm.evalCode()` with discriminated success/error results. Supports ES2023.
+- **FR-COD-3**: Capture console output (log/warn/error) via exposed host functions on the QuickJS VM
+- **FR-COD-4**: Enforce execution time limits via `vm.setInterruptHandler()` to prevent infinite loops
+- **FR-COD-5**: Preview HTML/CSS/JS in a **sandboxed iframe** (`sandbox="allow-scripts"`, no `allow-same-origin`) with blob URL origin for output rendering
+- **FR-COD-6**: Display code with syntax highlighting
+- **FR-COD-7**: Show execution results (console output, rendered HTML preview, errors)
+- **FR-COD-8**: Tools: code execution (QuickJS), HTML preview (iframe), code formatting, snippet saving
 
 ### 3.4 PM Agent
 - **FR-PM-1**: Create, update, and manage task lists
@@ -84,9 +86,9 @@ Build a **fully client-side, offline-capable web application** that runs a large
 ### 3.5 Designer Agent
 - **FR-DES-1**: Generate Mermaid diagram syntax from natural language
 - **FR-DES-2**: Render Mermaid diagrams inline in the chat using **Mermaid.js** (MIT)
-- **FR-DES-3**: Generate Excalidraw-compatible JSON for freeform diagrams using **@excalidraw/excalidraw** React component (MIT)
-- **FR-DES-4**: Render Excalidraw diagrams in a contextual right panel for interactive editing
-- **FR-DES-5**: Allow export/download of generated diagrams (SVG, PNG)
+- **FR-DES-3**: Generate Excalidraw element JSON arrays (`{ type, id, x, y, width, height, strokeColor, ... }`) from natural language using **@excalidraw/excalidraw** React component (MIT)
+- **FR-DES-4**: Render Excalidraw diagrams in contextual right panel via `excalidrawAPI.updateScene({ elements })` for interactive editing
+- **FR-DES-5**: Allow export/download of generated diagrams via `exportToSvg`, `exportToClipboard`, `loadFromBlob`
 - **FR-DES-6**: Tools: Mermaid rendering, Excalidraw generation, diagram export
 
 ### 3.6 General Agent
@@ -104,23 +106,38 @@ Build a **fully client-side, offline-capable web application** that runs a large
 - **FR-TOOL-6**: Tool calls and results are visible in the chat UI
 
 ### 3.8 Persistence & State
-- **FR-PER-1**: Conversation history persists across browser sessions using **Dexie.js** over IndexedDB
-- **FR-PER-2**: Task lists, documents, and generated artifacts persist in IndexedDB via Dexie.js
-- **FR-PER-3**: User preferences (tool toggles, selected agent, theme) persist in localStorage
+- **FR-PER-1**: Conversation history, agent state, tool outputs, and drawing data persist via **Dexie.js** over IndexedDB (up to 80% of disk in Chrome)
+- **FR-PER-2**: Call `navigator.storage.persist()` at startup to prevent browser from evicting data
+- **FR-PER-3**: User preferences (tool toggles, selected agent, theme, UI layout) persist in localStorage (5MB cap, UI prefs only)
 - **FR-PER-4**: Application state managed with **Zustand** for reactive UI updates
 - **FR-PER-5**: Support export/import of all persisted data (JSON format)
 - **FR-PER-6**: No server-side storage or databases
 
 ### 3.9 Chat UI
-- **FR-UI-1**: **Three-column layout**: left sidebar (conversations + agent selector), center (chat), right panel (contextual: code preview, diagrams, task board)
+- **FR-UI-1**: **Three-column layout**: left sidebar (240px), center chat workspace (flexible), right panel (400px, collapsible on demand)
 - **FR-UI-2**: Chat interface with message bubbles, agent avatars, and typing indicators
-- **FR-UI-3**: Agent selector in left sidebar to switch between agents
-- **FR-UI-4**: Tool toggle panel per agent (accessible from chat header or right panel)
-- **FR-UI-5**: Conversation history in left sidebar with search
-- **FR-UI-6**: Right panel adapts to context: code output for Coder, Excalidraw canvas for Designer, task board for PM
-- **FR-UI-7**: Built with **React + Tailwind CSS** for rapid, consistent styling
-- **FR-UI-8**: Responsive layout (desktop-first three-column; collapses to single column on mobile)
-- **FR-UI-9**: Dark/light theme support
+- **FR-UI-3**: Vertical agent list in left sidebar with avatar icons and status dots (idle=gray, thinking=amber, responding=green). Keyboard shortcuts Cmd+1..4 for quick agent switching
+- **FR-UI-4**: Each agent maintains its own conversation thread; switching agents switches chat context
+- **FR-UI-5**: Tool toggle panel per agent (accessible from chat header or right panel settings)
+- **FR-UI-6**: Conversation history in left sidebar with search
+- **FR-UI-7**: Right panel adapts to context: code editor (Monaco) + output console for Coder, Excalidraw canvas + Mermaid preview for Designer, task board for PM, settings for General
+- **FR-UI-8**: Built with **React + Tailwind CSS** for rapid, consistent styling
+- **FR-UI-9**: Responsive layout with three breakpoints:
+  - 1280px+: Full three-column layout
+  - 768-1279px: Sidebar collapses to icon rail, right panel becomes overlay drawer
+  - <768px: Single column, sidebar as hamburger menu, right panel as full-screen modal
+- **FR-UI-10**: Dark mode default with light mode toggle
+
+### 3.10 Component Hierarchy
+```
+App > AppLayout
+  |- Sidebar: AgentList, ConversationHistory, SidebarFooter
+  |- MainWorkspace: ChatView (MessageList + ChatInput) + StatusBar
+  |- RightPanel (collapsible): CodeEditorView (Monaco + OutputConsole),
+  |                             DiagramView (Mermaid + Excalidraw),
+  |                             SettingsPanel
+Providers: AgentProvider, LLMProvider, ThemeProvider
+```
 
 ---
 
@@ -132,10 +149,11 @@ Build a **fully client-side, offline-capable web application** that runs a large
 - **NFR-OFF-3**: First model load requires network; subsequent launches use cached weights
 
 ### 4.2 Performance
-- **NFR-PERF-1**: UI must remain responsive during model inference (offload to Web Worker)
-- **NFR-PERF-2**: Token generation should begin within 5 seconds of prompt submission (hardware-dependent)
+- **NFR-PERF-1**: UI must remain responsive during model inference (web-llm runs in Web Worker)
+- **NFR-PERF-2**: Token generation should begin within 5 seconds of prompt submission (hardware-dependent). Target: ~41-71 tok/s on WebGPU depending on model
 - **NFR-PERF-3**: App shell should load in under 2 seconds on modern hardware
-- **NFR-PERF-4**: Model loading progress must be communicated to the user
+- **NFR-PERF-4**: Model loading progress must be communicated to the user (initial download: 200-600MB per model)
+- **NFR-PERF-5**: ~4GB VRAM limit per Chrome tab constrains max model size; enforce model selection within this budget
 
 ### 4.3 Security
 - **NFR-SEC-1**: Code execution must be sandboxed -- no access to main page DOM, localStorage, or IndexedDB
@@ -144,8 +162,8 @@ Build a **fully client-side, offline-capable web application** that runs a large
 - **NFR-SEC-4**: Content Security Policy headers should restrict inline scripts outside sandbox
 
 ### 4.4 Compatibility
-- **NFR-COMP-1**: Primary target: Chrome/Edge (WebGPU support for best performance via web-llm)
-- **NFR-COMP-2**: CPU fallback via **wllama** (llama.cpp WASM) for browsers without WebGPU -- slower but functional
+- **NFR-COMP-1**: Primary target: Chrome/Edge with WebGPU (~82-90% browser coverage as of 2026)
+- **NFR-COMP-2**: CPU fallback via **wllama** (llama.cpp WASM) for the ~10-18% of users without WebGPU -- slower but functional
 - **NFR-COMP-3**: Detect WebGPU support at startup and auto-select appropriate backend with user notification
 
 ### 4.5 Licensing
@@ -207,7 +225,7 @@ Build a **fully client-side, offline-capable web application** that runs a large
 
 1. **Model context window limits**: Smaller browser models (1B-4B params) have limited context (2K-4K tokens). Need conversation summarization or sliding window strategy for multi-turn agent conversations and handoffs.
 2. **Model caching storage limits**: Cached 4-bit quantized model weights range from ~500MB (1B) to ~4GB (8B). Browser storage quotas vary by browser; need graceful quota-exceeded handling and user guidance.
-3. **Tool call format**: web-llm supports OpenAI-compatible function calling for some models. Need to verify which quantized models reliably produce structured tool calls vs. needing regex-based parsing fallback.
+3. **Tool call format**: Function-calling in web-llm is still WIP. Need regex-based JSON parsing as primary strategy with structured function-calling as future upgrade when web-llm stabilizes support.
 4. **Excalidraw bundle size**: Excalidraw adds significant bundle weight (~2MB+). Consider lazy-loading the Excalidraw component only when Designer agent is active.
 5. **wllama model compatibility**: Verify that the same models work across both web-llm (WebGPU) and wllama (WASM) backends, or define separate model lists per backend.
 
@@ -219,16 +237,18 @@ Build a **fully client-side, offline-capable web application** that runs a large
 |-----------|----------|---------|-----------|
 | LLM Runtime (GPU) | **@mlc-ai/web-llm** | Apache 2.0 | Mature WebGPU support, built-in model caching, streaming, OpenAI-compatible chat API with function calling |
 | LLM Runtime (CPU) | **wllama** | MIT | llama.cpp compiled to WASM; CPU fallback for browsers without WebGPU |
-| Models | **1B-8B with 4-bit quantization** (Llama 3.2, Phi-3.5 Mini, SmolLM2, Qwen2.5) | Various permissive | User-selectable; small models for low-end hardware, larger for quality |
-| JS Sandbox (pure JS) | **quickjs-emscripten** (QuickJS WASM) | MIT | Complete WASM isolation for safe code execution; no DOM/network access |
+| Models | **1B-8B with 4-bit quantization**: Phi 3.5 Mini (~71 tok/s), Llama 3.1 8B q4 (~41 tok/s), SmolLM2, Qwen2.5 | Various permissive | User-selectable; small models for low-end hardware, larger for quality. Initial download 200-600MB. |
+| Embeddings (future) | **Transformers.js v4** | Apache 2.0 | Complementary for embeddings/classification if needed later |
+| JS Sandbox (pure JS) | **quickjs-emscripten** (QuickJS WASM) | MIT | Complete WASM isolation (~564KB), ES2023 support, `evalCode()` + interrupt handler for timeouts |
 | JS Sandbox (HTML) | **iframe** with `sandbox="allow-scripts"` | N/A (browser API) | DOM rendering for HTML/CSS/JS preview; `postMessage` for communication |
-| Agentic Framework | **Custom** (agent registry + tool-calling loop + router) | N/A | Lightweight, no heavy dependencies; ~500 LOC |
-| Diagrams (structured) | **Mermaid.js** | MIT | Lightweight (~300KB), text-based syntax LLMs generate well |
+| Agentic Framework | **Custom** (agent registry + tool-calling loop + router) | N/A | Lightweight, no heavy dependencies; ~100-200 LOC. LangChain.js requires `node:async_hooks`; Vercel AI SDK is server-oriented |
+| Diagrams (structured) | **Mermaid.js** | MIT | Lightweight (~300KB), text-based syntax LLMs generate well, built-in sandboxed iframe rendering to prevent script injection |
 | Diagrams (freeform) | **@excalidraw/excalidraw** | MIT | React component, interactive editing, JSON-based format LLMs can produce |
 | UI Framework | **React** + **Vite** | MIT | Ecosystem maturity, Excalidraw compatibility, fast builds |
 | Styling | **Tailwind CSS** | MIT | Utility-first, rapid development, consistent design system |
 | State Management | **Zustand** | MIT | Lightweight, React-native, no boilerplate |
 | Persistence | **Dexie.js** (IndexedDB) + **localStorage** | Apache 2.0 / N/A | Dexie for structured data (conversations, tasks, artifacts); localStorage for preferences |
-| Code Highlighting | **Prism.js** or **highlight.js** | MIT | Lightweight syntax highlighting |
+| Code Editor | **Monaco Editor** (@monaco-editor/react) | MIT | Full-featured code editor in right panel for Coder agent |
+| Code Highlighting | **Prism.js** or **highlight.js** | MIT | Lightweight syntax highlighting in chat messages |
 | Markdown | **react-markdown** | MIT | Render agent responses with formatting |
 | Offline/PWA | **Workbox** (via vite-plugin-pwa) | MIT | Service worker caching for offline support |

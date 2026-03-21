@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline';" />
+<title>Sandbox</title>
+<style>body{margin:0;font-family:system-ui,sans-serif;}</style>
+</head>
+<body>
+<script>
+(function(){
+  var logs = [];
+  var orig = {};
+  ['log','warn','error','info'].forEach(function(level){
+    orig[level] = console[level];
+    console[level] = function(){
+      var args = Array.from(arguments).map(function(a){
+        try { return typeof a === 'string' ? a : JSON.stringify(a); }
+        catch(e) { return String(a); }
+      });
+      logs.push({ level: level, args: args, timestamp: Date.now() });
+      orig[level].apply(console, arguments);
+    };
+  });
+
+  window.addEventListener('message', function(e) {
+    if (!e.data || e.data.type !== 'execute') return;
+    var msg = e.data;
+    var start = performance.now();
+    try {
+      if (msg.mode === 'html') {
+        document.body.innerHTML = msg.code;
+        var scripts = document.body.querySelectorAll('script');
+        scripts.forEach(function(s) {
+          var ns = document.createElement('script');
+          ns.textContent = s.textContent;
+          s.replaceWith(ns);
+        });
+        parent.postMessage({
+          type: 'result', id: msg.id,
+          result: { success: true, logs: logs.splice(0), executionTimeMs: performance.now() - start }
+        }, '*');
+      } else {
+        var result = eval(msg.code);
+        parent.postMessage({
+          type: 'result', id: msg.id,
+          result: {
+            success: true,
+            value: result !== undefined ? String(result) : undefined,
+            logs: logs.splice(0),
+            executionTimeMs: performance.now() - start
+          }
+        }, '*');
+      }
+    } catch(err) {
+      parent.postMessage({
+        type: 'result', id: msg.id,
+        result: {
+          success: false,
+          error: err instanceof Error ? err.message : String(err),
+          logs: logs.splice(0),
+          executionTimeMs: performance.now() - start
+        }
+      }, '*');
+    }
+  });
+
+  parent.postMessage({ type: 'ready' }, '*');
+})();
+</script>
+</body>
+</html>
