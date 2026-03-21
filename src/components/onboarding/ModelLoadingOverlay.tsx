@@ -1,9 +1,16 @@
-import { useEffect, useState } from 'react';
-import { Bot, AlertTriangle, RefreshCw, Download, HardDrive, X, Check } from 'lucide-react';
+import { useEffect, useState, useCallback } from 'react';
+import { Bot, AlertTriangle, RefreshCw, Download, HardDrive, X, Check, Trash2, Loader2 } from 'lucide-react';
 import type { LLMStatus } from '../../store/slices/llm-slice';
+import {
+  getStorageUsage,
+  listCachedModels,
+  clearAllModelCaches,
+  clearSpecificModelCache,
+  type CachedModelInfo,
+} from '../../utils/storage-cleanup';
 
 /** Approximate download size in bytes for display purposes */
-const MODEL_SIZE_BYTES = 2.1 * 1024 * 1024 * 1024; // ~2.1 GB for Phi 3.5 Mini
+const MODEL_SIZE_BYTES = 4 * 1024 * 1024 * 1024; // ~4 GB for most models
 
 interface ModelLoadingOverlayProps {
   status: LLMStatus;
@@ -28,6 +35,9 @@ export function ModelLoadingOverlay({
   const [storageInfo, setStorageInfo] = useState<{ free: number; total: number } | null>(null);
   const [showSuccess, setShowSuccess] = useState(false);
   const [wasLoading, setWasLoading] = useState(false);
+  const [cachedModels, setCachedModels] = useState<CachedModelInfo[]>([]);
+  const [clearing, setClearing] = useState(false);
+  const [showStorageWarning, setShowStorageWarning] = useState(false);
 
   const percent = Math.round(progress * 100);
   const downloadedMB = Math.round((progress * MODEL_SIZE_BYTES) / (1024 * 1024));
@@ -42,19 +52,43 @@ export function ModelLoadingOverlay({
     if (isLoading) setWasLoading(true);
   }, [isLoading]);
 
+  const refreshStorageInfo = useCallback(async () => {
+    const usage = await getStorageUsage();
+    if (usage) {
+      setStorageInfo({ free: usage.availableBytes, total: usage.quotaBytes });
+      // Show warning if less than 1.5x model size available
+      if (usage.availableBytes < MODEL_SIZE_BYTES * 1.5) {
+        setShowStorageWarning(true);
+      }
+    }
+    const models = await listCachedModels();
+    setCachedModels(models.filter((m) => m.cached));
+  }, []);
+
   // Check available storage on mount
   useEffect(() => {
-    if (navigator.storage?.estimate) {
-      navigator.storage.estimate().then((estimate) => {
-        if (estimate.quota && estimate.usage != null) {
-          setStorageInfo({
-            free: estimate.quota - estimate.usage,
-            total: estimate.quota,
-          });
-        }
-      }).catch(() => {});
+    refreshStorageInfo();
+  }, [refreshStorageInfo]);
+
+  const handleClearModel = async (modelId: string) => {
+    setClearing(true);
+    try {
+      await clearSpecificModelCache(modelId);
+      await refreshStorageInfo();
+    } finally {
+      setClearing(false);
     }
-  }, []);
+  };
+
+  const handleClearAll = async () => {
+    setClearing(true);
+    try {
+      await clearAllModelCaches();
+      await refreshStorageInfo();
+    } finally {
+      setClearing(false);
+    }
+  };
 
   // Show success briefly when model finishes loading (only if we saw the download)
   useEffect(() => {
@@ -125,6 +159,42 @@ export function ModelLoadingOverlay({
               <p className="mt-2 text-2xs text-warning-300">
                 We recommend at least 6 GB free for comfortable use. Consider freeing up space first.
               </p>
+            )}
+
+            {/* Show cached models if storage is tight and there are cached models to clear */}
+            {showStorageWarning && cachedModels.length > 0 && (
+              <div className="mt-4 rounded-lg border border-warning-500/30 bg-warning-500/5 p-3 text-left">
+                <p className="text-xs font-medium text-warning-300 mb-2">
+                  Free up space by clearing cached models:
+                </p>
+                <div className="flex flex-col gap-1.5">
+                  {cachedModels.map((m) => (
+                    <div key={m.modelId} className="flex items-center justify-between text-xs">
+                      <span className="text-text-secondary truncate">
+                        {m.name} {m.cacheSize && <span className="text-text-tertiary">({m.cacheSize})</span>}
+                      </span>
+                      <button
+                        onClick={() => handleClearModel(m.modelId)}
+                        disabled={clearing}
+                        className="shrink-0 ml-2 flex items-center gap-1 rounded px-2 py-0.5 text-2xs text-warning-300 hover:bg-warning-500/10 disabled:opacity-40"
+                      >
+                        <Trash2 size={10} />
+                        Clear
+                      </button>
+                    </div>
+                  ))}
+                </div>
+                {cachedModels.length > 1 && (
+                  <button
+                    onClick={handleClearAll}
+                    disabled={clearing}
+                    className="mt-2 flex items-center gap-1 rounded px-2 py-1 text-2xs text-warning-300 hover:bg-warning-500/10 disabled:opacity-40"
+                  >
+                    {clearing ? <Loader2 size={10} className="animate-spin" /> : <Trash2 size={10} />}
+                    Clear all cached models
+                  </button>
+                )}
+              </div>
             )}
 
             <button

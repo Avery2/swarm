@@ -9,6 +9,7 @@ import { ArtifactPanel } from '../components/canvas/ArtifactPanel';
 import { ModelLoadingOverlay } from '../components/onboarding/ModelLoadingOverlay';
 import { useLLM } from '../hooks/useLLM';
 import { checkWebGPUSupport, RECOMMENDED_MODELS } from '../llm/engine';
+import { checkStorageForDownload } from '../utils/storage-cleanup';
 import type { AgentType } from '../types/agent';
 import { AlertTriangle } from 'lucide-react';
 
@@ -40,14 +41,24 @@ export function App() {
     });
   }, []);
 
-  // Auto-load only if user has downloaded before (model is cached)
+  // Auto-load only if user has downloaded before (model is cached) and storage is OK
   useEffect(() => {
     if (autoLoadAttempted.current) return;
     if (llmStatus !== 'idle') return;
     const lastModel = localStorage.getItem('swarm-last-model');
     if (lastModel) {
       autoLoadAttempted.current = true;
-      loadModel(lastModel);
+      // Check storage before auto-loading to avoid filling disk
+      checkStorageForDownload(4 * 1024 * 1024 * 1024).then((check) => {
+        if (check.hasSpace) {
+          loadModel(lastModel);
+        } else {
+          console.warn(
+            `[swarm] Skipping auto-load: only ${(check.availableBytes / (1024 * 1024 * 1024)).toFixed(1)} GB available`,
+          );
+          // Stay idle — the overlay will show and let user manage caches
+        }
+      });
     }
   }, [llmStatus, loadModel]);
 

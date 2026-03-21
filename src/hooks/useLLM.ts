@@ -2,6 +2,7 @@ import { useCallback, useRef } from 'react';
 import { useAppStore } from '@/store/app-store';
 import { getSharedProvider } from '@/llm/provider-singleton';
 import type { LLMRequest, LLMStreamChunk } from '@/llm/engine';
+import { clearSpecificModelCache, checkStorageForDownload } from '@/utils/storage-cleanup';
 
 function getProvider() {
   return getSharedProvider();
@@ -24,10 +25,21 @@ export function useLLM() {
       return;
     }
 
+    const previousModelId = provider.getLoadedModel();
+
     try {
       setLLMStatus('loading');
       setLLMProgress(0);
       setLLMError(null);
+
+      // Check storage before downloading — assume ~4GB for most models
+      const estimatedBytes = 4 * 1024 * 1024 * 1024;
+      const storageCheck = await checkStorageForDownload(estimatedBytes);
+      if (!storageCheck.hasSpace && previousModelId && previousModelId !== modelId) {
+        // Auto-clear the previous model to free space
+        console.log(`[swarm] Low storage: clearing previous model cache (${previousModelId})`);
+        await clearSpecificModelCache(previousModelId);
+      }
 
       await provider.load(modelId, (progress, _text) => {
         setLLMProgress(progress);
@@ -36,6 +48,13 @@ export function useLLM() {
       setLLMModelName(modelId);
       setLLMStatus('ready');
       localStorage.setItem('swarm-last-model', modelId);
+
+      // After successful load, clean up previous model cache if it was a switch
+      if (previousModelId && previousModelId !== modelId) {
+        clearSpecificModelCache(previousModelId).catch((err) =>
+          console.warn('[swarm] Failed to clear previous model cache:', err),
+        );
+      }
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       setLLMError(message);

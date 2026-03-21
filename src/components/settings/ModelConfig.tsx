@@ -2,15 +2,15 @@ import { useEffect, useState, useCallback } from 'react';
 import { useAppStore } from '../../store/app-store';
 import { RECOMMENDED_MODELS } from '../../llm/engine';
 import { useLLM } from '../../hooks/useLLM';
-import { HardDrive, Zap, Check, Loader2, Download, Trash2 } from 'lucide-react';
-import { hasModelInCache, deleteModelAllInfoInCache } from '@mlc-ai/web-llm';
-
-interface CacheEntry {
-  modelId: string;
-  name: string;
-  size: string;
-  cached: boolean;
-}
+import { HardDrive, Zap, Check, Loader2, Download, Trash2, AlertTriangle } from 'lucide-react';
+import {
+  listCachedModels,
+  getStorageUsage,
+  clearSpecificModelCache,
+  clearAllModelCaches,
+  type CachedModelInfo,
+  type StorageUsage,
+} from '../../utils/storage-cleanup';
 
 export function ModelConfig() {
   const llmModelName = useAppStore((s) => s.llmModelName);
@@ -24,33 +24,17 @@ export function ModelConfig() {
   const percent = Math.round(llmProgress * 100);
 
   // Cache management state
-  const [cacheEntries, setCacheEntries] = useState<CacheEntry[]>([]);
+  const [cacheEntries, setCacheEntries] = useState<CachedModelInfo[]>([]);
   const [cacheLoading, setCacheLoading] = useState(true);
   const [deletingModel, setDeletingModel] = useState<string | null>(null);
-  const [storageEstimate, setStorageEstimate] = useState<{ usage: number; quota: number } | null>(null);
+  const [storageInfo, setStorageInfo] = useState<StorageUsage | null>(null);
 
   const refreshCache = useCallback(async () => {
     setCacheLoading(true);
     try {
-      const entries: CacheEntry[] = await Promise.all(
-        RECOMMENDED_MODELS.map(async (model) => {
-          const cached = await hasModelInCache(model.id).catch(() => false);
-          return {
-            modelId: model.id,
-            name: model.name,
-            size: model.size,
-            cached,
-          };
-        }),
-      );
+      const [entries, usage] = await Promise.all([listCachedModels(), getStorageUsage()]);
       setCacheEntries(entries);
-
-      if (navigator.storage?.estimate) {
-        const est = await navigator.storage.estimate();
-        if (est.usage != null && est.quota != null) {
-          setStorageEstimate({ usage: est.usage, quota: est.quota });
-        }
-      }
+      if (usage) setStorageInfo(usage);
     } catch {
       // Silently fail -- cache check is best-effort
     } finally {
@@ -65,11 +49,10 @@ export function ModelConfig() {
   const handleDeleteCached = async (modelId: string) => {
     setDeletingModel(modelId);
     try {
-      // If this model is currently loaded, unload it first
       if (llmModelName === modelId) {
         await unload();
       }
-      await deleteModelAllInfoInCache(modelId);
+      await clearSpecificModelCache(modelId);
       await refreshCache();
     } catch (err) {
       console.error('Failed to delete cached model:', err);
@@ -79,13 +62,22 @@ export function ModelConfig() {
   };
 
   const handleClearAll = async () => {
-    const cachedModels = cacheEntries.filter((e) => e.cached);
-    for (const entry of cachedModels) {
-      await handleDeleteCached(entry.modelId);
+    setDeletingModel('__all__');
+    try {
+      if (llmModelName) {
+        await unload();
+      }
+      await clearAllModelCaches();
+      await refreshCache();
+    } catch (err) {
+      console.error('Failed to clear all caches:', err);
+    } finally {
+      setDeletingModel(null);
     }
   };
 
   const cachedCount = cacheEntries.filter((e) => e.cached).length;
+  const lowStorage = storageInfo ? storageInfo.availableBytes < 4 * 1024 * 1024 * 1024 : false;
 
   return (
     <div className="flex flex-col gap-4">
@@ -143,7 +135,7 @@ export function ModelConfig() {
                     {isActive && !isLoading && <Check size={14} className="text-success-400" />}
                     {isCached && !isActive && (
                       <span className="rounded bg-success-500/10 px-1.5 py-0.5 text-2xs text-success-400">
-                        cached
+                        cached{cacheEntry?.cacheSize ? ` (${cacheEntry.cacheSize})` : ''}
                       </span>
                     )}
                   </div>
@@ -187,21 +179,31 @@ export function ModelConfig() {
         </p>
 
         {/* Storage estimate */}
-        {storageEstimate && (
-          <div className="rounded-lg border border-border bg-surface-raised px-4 py-2.5 mb-3">
+        {storageInfo && (
+          <div className={`rounded-lg border px-4 py-2.5 mb-3 ${
+            lowStorage
+              ? 'border-warning-500/30 bg-warning-500/5'
+              : 'border-border bg-surface-raised'
+          }`}>
+            {lowStorage && (
+              <div className="flex items-center gap-1.5 text-xs text-warning-300 mb-1.5">
+                <AlertTriangle size={12} />
+                Low storage -- clear cached models to free space
+              </div>
+            )}
             <div className="flex items-center justify-between text-xs">
               <span className="flex items-center gap-1.5 text-text-secondary">
                 <HardDrive size={12} />
                 Browser storage
               </span>
               <span className="text-text-tertiary">
-                {formatBytes(storageEstimate.usage)} / {formatBytes(storageEstimate.quota)}
+                {storageInfo.used} used / {storageInfo.available} free
               </span>
             </div>
             <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-surface-overlay">
               <div
-                className="h-full rounded-full bg-primary-500/60"
-                style={{ width: `${Math.min((storageEstimate.usage / storageEstimate.quota) * 100, 100)}%` }}
+                className={`h-full rounded-full transition-all ${lowStorage ? 'bg-warning-500/60' : 'bg-primary-500/60'}`}
+                style={{ width: `${Math.min((storageInfo.usedBytes / storageInfo.quotaBytes) * 100, 100)}%` }}
               />
             </div>
           </div>
@@ -230,7 +232,9 @@ export function ModelConfig() {
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
                         <span className="text-sm text-text-primary truncate">{entry.name}</span>
-                        <span className="text-2xs text-text-tertiary">{entry.size}</span>
+                        <span className="text-2xs text-text-tertiary">
+                          {entry.cacheSize || entry.sizeLabel}
+                        </span>
                         {isCurrentlyLoaded && (
                           <span className="rounded bg-primary-500/10 px-1.5 py-0.5 text-2xs text-primary-400">
                             loaded
@@ -259,15 +263,19 @@ export function ModelConfig() {
           </div>
         )}
 
-        {/* Clear all button */}
-        {cachedCount > 1 && (
+        {/* Clear all button -- always shown when any models are cached */}
+        {cachedCount > 0 && (
           <button
             onClick={handleClearAll}
             disabled={isLoading || deletingModel !== null}
-            className="mt-3 flex items-center gap-1.5 rounded-lg border border-border bg-surface-raised px-3 py-2 text-xs text-text-secondary hover:bg-danger-500/10 hover:border-danger-500/30 hover:text-danger-400 transition-colors disabled:opacity-40"
+            className="mt-3 w-full flex items-center justify-center gap-2 rounded-lg border border-danger-500/30 bg-danger-500/10 px-4 py-2.5 text-sm font-medium text-danger-400 hover:bg-danger-500/20 transition-colors disabled:opacity-40"
           >
-            <Trash2 size={12} />
-            Clear all cached models ({cachedCount})
+            {deletingModel === '__all__' ? (
+              <Loader2 size={14} className="animate-spin" />
+            ) : (
+              <Trash2 size={14} />
+            )}
+            Clear all model data {cachedCount > 1 ? `(${cachedCount} models)` : ''}
           </button>
         )}
       </div>
@@ -275,8 +283,3 @@ export function ModelConfig() {
   );
 }
 
-function formatBytes(bytes: number): string {
-  if (bytes >= 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024 * 1024)).toFixed(1)} GB`;
-  if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(0)} MB`;
-  return `${(bytes / 1024).toFixed(0)} KB`;
-}
