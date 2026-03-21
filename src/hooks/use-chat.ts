@@ -6,6 +6,7 @@ import { getSharedProvider } from '@/llm/provider-singleton';
 import { RealToolExecutor } from '@/tools/executor';
 import { nanoid } from 'nanoid';
 import posthog from 'posthog-js';
+import { captureGeneration } from '@/utils/llm-analytics';
 import type { HandoffProposal } from '@/types/agent';
 import type { Message } from '@/types/message';
 import type { Decision } from '@/types/decision';
@@ -109,7 +110,18 @@ export function useChat() {
       const messages = conv?.messages.filter((m) => m.id !== assistantMsgId) ?? [];
 
       const enabledToolIds = getDefaultEnabledTools(activeAgent);
+      const t0 = performance.now();
       const turn = await orchestrator.runTurn(messages, activeAgent, enabledToolIds);
+      const latency = (performance.now() - t0) / 1000;
+
+      captureGeneration({
+        traceId: convId,
+        model: provider.getLoadedModel() ?? 'unknown',
+        inputMessages: messages.map((m) => ({ role: m.role, content: m.content })),
+        outputContent: turn.finalResponse ?? streamedContent,
+        finishReason: turn.pendingHandoff ? 'handoff' : 'stop',
+        latencyMs: latency * 1000,
+      });
 
       // Update the placeholder with the final response
       if (turn.finalResponse) {
