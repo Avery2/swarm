@@ -33,16 +33,21 @@ export class CompatibilityLayer implements LLMProvider {
     const hasTools = !!(request.tools && request.tools.length > 0);
     const adapted = buildAdaptiveRequest(request, caps);
 
-    // Native tool calling path
+    // Text-based tool calling is the primary path for all models
+    if (hasTools && caps.toolCallFormat === 'json-text') {
+      yield* this.textBasedGenerate(adapted, caps);
+      return;
+    }
+
+    // Native tool calling (Hermes optimization, falls back to text-based on error)
     if (hasTools && caps.toolCallFormat === 'native') {
       try {
-        yield* this.generateWithFallback(adapted, request, caps, modelId);
+        yield* this.inner.generate(adapted);
         return;
       } catch (error) {
-        // Fall through to text-based retry below
         recordToolCallingFailure(modelId);
         console.warn(
-          `Native tool calling failed for "${modelId}", retrying with text-based fallback:`,
+          `Native tool calling failed for "${modelId}", falling back to text-based:`,
           error,
         );
         const fallbackCaps: ModelCapabilities = {
@@ -56,13 +61,7 @@ export class CompatibilityLayer implements LLMProvider {
       }
     }
 
-    // Text-based tool calling or no tools
-    if (hasTools && caps.toolCallFormat === 'json-text') {
-      yield* this.textBasedGenerate(adapted, caps);
-      return;
-    }
-
-    // No tools or 'none' format — pass through
+    // No tools or 'none' format -- pass through
     yield* this.inner.generate(adapted);
   }
 
@@ -76,15 +75,6 @@ export class CompatibilityLayer implements LLMProvider {
 
   getLoadedModel(): string | null {
     return this.inner.getLoadedModel();
-  }
-
-  private async *generateWithFallback(
-    adapted: LLMRequest,
-    _originalRequest: LLMRequest,
-    _caps: ModelCapabilities,
-    _modelId: string,
-  ): AsyncGenerator<LLMStreamChunk> {
-    yield* this.inner.generate(adapted);
   }
 
   private async *textBasedGenerate(
