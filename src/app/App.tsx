@@ -22,7 +22,7 @@ export function App() {
   const llmProgress = useAppStore((s) => s.llmProgress);
   const llmError = useAppStore((s) => s.llmError);
   const [webGPUError, setWebGPUError] = useState<string | null>(null);
-  const { loadModel } = useLLM();
+  const { loadModel, unload } = useLLM();
   const autoLoadAttempted = useRef(false);
 
   // Apply theme class on mount
@@ -51,9 +51,7 @@ export function App() {
     }
   }, [llmStatus, loadModel]);
 
-  const modelReady = llmStatus === 'ready' || llmStatus === 'generating';
   const needsSetup = llmStatus === 'idle' && !localStorage.getItem('swarm-last-model');
-  const isDownloading = llmStatus === 'loading';
 
   // Keyboard shortcuts: Cmd+1..5 for agent switching
   useEffect(() => {
@@ -71,20 +69,32 @@ export function App() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
+  const handleStartDownload = () => {
+    autoLoadAttempted.current = true;
+    loadModel(DEFAULT_MODEL);
+  };
+
+  const handleCancel = () => {
+    void unload();
+  };
+
+  const handleRetry = () => {
+    const modelId = localStorage.getItem('swarm-last-model') || DEFAULT_MODEL;
+    loadModel(modelId);
+  };
+
   return (
     <>
-      {/* Progress overlay while model downloads — app is visible underneath */}
-      {(isDownloading || (llmStatus === 'error' && !modelReady)) && (
-        <ModelLoadingOverlay
-          progress={llmProgress}
-          error={llmError}
-          onRetry={() => {
-            autoLoadAttempted.current = false;
-            const modelId = localStorage.getItem('swarm-last-model') || DEFAULT_MODEL;
-            loadModel(modelId);
-          }}
-        />
-      )}
+      {/* Setup / download overlay -- component self-manages visibility */}
+      <ModelLoadingOverlay
+        status={llmStatus}
+        progress={llmProgress}
+        error={llmError}
+        isFirstRun={needsSetup}
+        onStart={handleStartDownload}
+        onCancel={handleCancel}
+        onRetry={handleRetry}
+      />
 
       {viewMode === 'dashboard' ? (
         <>

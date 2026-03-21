@@ -1,57 +1,202 @@
-import { Bot, AlertTriangle, RefreshCw } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Bot, AlertTriangle, RefreshCw, Download, HardDrive, X, Check } from 'lucide-react';
+import type { LLMStatus } from '../../store/slices/llm-slice';
+
+/** Approximate download size in bytes for display purposes */
+const MODEL_SIZE_BYTES = 2.1 * 1024 * 1024 * 1024; // ~2.1 GB for Phi 3.5 Mini
 
 interface ModelLoadingOverlayProps {
+  status: LLMStatus;
   progress: number;
   error: string | null;
+  /** True when this is a first-ever visit (no cached model) */
+  isFirstRun: boolean;
+  onStart: () => void;
+  onCancel: () => void;
   onRetry: () => void;
 }
 
-export function ModelLoadingOverlay({ progress, error, onRetry }: ModelLoadingOverlayProps) {
+export function ModelLoadingOverlay({
+  status,
+  progress,
+  error,
+  isFirstRun,
+  onStart,
+  onCancel,
+  onRetry,
+}: ModelLoadingOverlayProps) {
+  const [storageInfo, setStorageInfo] = useState<{ free: number; total: number } | null>(null);
+  const [showSuccess, setShowSuccess] = useState(false);
+  const [wasLoading, setWasLoading] = useState(false);
+
   const percent = Math.round(progress * 100);
-  const isError = !!error;
+  const downloadedMB = Math.round((progress * MODEL_SIZE_BYTES) / (1024 * 1024));
+  const totalMB = Math.round(MODEL_SIZE_BYTES / (1024 * 1024));
+  const isIdle = status === 'idle';
+  const isLoading = status === 'loading';
+  const isError = status === 'error';
+  const isReady = status === 'ready';
+
+  // Track if we were loading (to show success state)
+  useEffect(() => {
+    if (isLoading) setWasLoading(true);
+  }, [isLoading]);
+
+  // Check available storage on mount
+  useEffect(() => {
+    if (navigator.storage?.estimate) {
+      navigator.storage.estimate().then((estimate) => {
+        if (estimate.quota && estimate.usage != null) {
+          setStorageInfo({
+            free: estimate.quota - estimate.usage,
+            total: estimate.quota,
+          });
+        }
+      }).catch(() => {});
+    }
+  }, []);
+
+  // Show success briefly when model finishes loading (only if we saw the download)
+  useEffect(() => {
+    if (isReady && wasLoading) {
+      setShowSuccess(true);
+      const timer = setTimeout(() => setShowSuccess(false), 1500);
+      return () => clearTimeout(timer);
+    }
+  }, [isReady, wasLoading]);
+
+  // Don't render overlay at all when:
+  // - Model is ready and no success animation pending
+  // - Model is ready on a return visit (auto-loaded from cache, no download was shown)
+  if (isReady && !showSuccess) return null;
+  // Don't show if idle but not first run (return visit, about to auto-load)
+  if (isIdle && !isFirstRun) return null;
+  // Don't show during generating
+  if (status === 'generating') return null;
+
+  const freeGB = storageInfo ? (storageInfo.free / (1024 * 1024 * 1024)).toFixed(1) : null;
+  const lowStorage = storageInfo ? storageInfo.free < MODEL_SIZE_BYTES * 3 : false;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-surface-inset/95 backdrop-blur-sm">
-      <div className="w-full max-w-sm px-6 text-center">
-        <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-primary-500/15">
-          <Bot size={24} className="text-primary-400" />
+      <div className="w-full max-w-md px-6 text-center">
+        {/* Logo */}
+        <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary-500/15">
+          {showSuccess ? (
+            <Check size={28} className="text-success-400" />
+          ) : (
+            <Bot size={28} className="text-primary-400" />
+          )}
         </div>
 
-        <h2 className="text-lg font-semibold text-text-primary">
-          {isError ? 'Failed to load model' : 'Setting up Swarm'}
-        </h2>
-
-        {isError ? (
+        {/* --- Success state --- */}
+        {showSuccess && (
           <>
-            <div className="mt-3 flex items-start gap-2 rounded-lg border border-danger-500/20 bg-danger-500/10 px-4 py-3 text-left">
-              <AlertTriangle size={14} className="mt-0.5 shrink-0 text-danger-400" />
-              <p className="text-xs text-danger-300">{error}</p>
-            </div>
-            <button
-              onClick={onRetry}
-              className="mt-4 inline-flex items-center gap-2 rounded-lg bg-primary-600 px-4 py-2 text-sm font-medium text-white hover:bg-primary-500 transition-colors"
-            >
-              <RefreshCw size={14} />
-              Retry
-            </button>
+            <h2 className="text-xl font-semibold text-text-primary">Ready</h2>
+            <p className="mt-1 text-sm text-text-secondary">Model loaded. Starting Swarm...</p>
           </>
-        ) : (
+        )}
+
+        {/* --- Initial setup (idle, first visit) --- */}
+        {isIdle && !showSuccess && (
           <>
-            <p className="mt-1 text-sm text-text-secondary">
-              Downloading language model... {percent}%
+            <h2 className="text-xl font-semibold text-text-primary">Welcome to Swarm</h2>
+            <p className="mt-2 text-sm text-text-secondary leading-relaxed">
+              Swarm runs AI entirely in your browser. A one-time download of <strong className="text-text-primary">~2 GB</strong> is needed
+              to set up the language model.
             </p>
-            <div className="mt-4 h-1.5 w-full overflow-hidden rounded-full bg-surface-overlay">
+
+            {/* Storage info */}
+            {freeGB && (
+              <div className={`mt-4 flex items-center justify-center gap-2 rounded-lg border px-4 py-2.5 text-xs ${
+                lowStorage
+                  ? 'border-warning-500/30 bg-warning-500/10 text-warning-300'
+                  : 'border-border bg-surface-raised text-text-secondary'
+              }`}>
+                <HardDrive size={13} />
+                <span>
+                  {freeGB} GB available
+                  {lowStorage && ' -- storage may be tight'}
+                </span>
+              </div>
+            )}
+
+            {lowStorage && (
+              <p className="mt-2 text-2xs text-warning-300">
+                We recommend at least 6 GB free for comfortable use. Consider freeing up space first.
+              </p>
+            )}
+
+            <button
+              onClick={onStart}
+              className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-primary-600 px-4 py-3 text-sm font-medium text-white hover:bg-primary-500 transition-colors"
+            >
+              <Download size={16} />
+              Download & Start
+            </button>
+
+            <p className="mt-3 text-2xs text-text-tertiary">
+              No data leaves your device. The model is cached for instant loading on future visits.
+            </p>
+          </>
+        )}
+
+        {/* --- Downloading --- */}
+        {isLoading && !showSuccess && (
+          <>
+            <h2 className="text-lg font-semibold text-text-primary">Downloading model</h2>
+            <p className="mt-1 text-sm text-text-secondary">
+              {formatMB(downloadedMB)} / {formatMB(totalMB)}
+            </p>
+
+            {/* Progress bar */}
+            <div className="mt-4 h-2 w-full overflow-hidden rounded-full bg-surface-overlay">
               <div
                 className="h-full rounded-full bg-primary-500 transition-all duration-300"
                 style={{ width: `${percent}%` }}
               />
             </div>
-            <p className="mt-3 text-2xs text-text-tertiary">
-              First time only. Model is cached for future visits.
-            </p>
+
+            <div className="mt-2 flex items-center justify-between text-2xs text-text-tertiary">
+              <span>{percent}%</span>
+              <span>Cached after first download</span>
+            </div>
+
+            <button
+              onClick={onCancel}
+              className="mt-4 inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs text-text-tertiary hover:bg-surface-overlay hover:text-text-secondary transition-colors"
+            >
+              <X size={12} />
+              Cancel
+            </button>
+          </>
+        )}
+
+        {/* --- Error --- */}
+        {isError && !showSuccess && (
+          <>
+            <h2 className="text-lg font-semibold text-text-primary">Download failed</h2>
+
+            <div className="mt-3 flex items-start gap-2 rounded-lg border border-danger-500/20 bg-danger-500/10 px-4 py-3 text-left">
+              <AlertTriangle size={14} className="mt-0.5 shrink-0 text-danger-400" />
+              <p className="text-xs text-danger-300">{error}</p>
+            </div>
+
+            <button
+              onClick={onRetry}
+              className="mt-4 inline-flex items-center gap-2 rounded-xl bg-primary-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-primary-500 transition-colors"
+            >
+              <RefreshCw size={14} />
+              Retry
+            </button>
           </>
         )}
       </div>
     </div>
   );
+}
+
+function formatMB(mb: number): string {
+  if (mb >= 1024) return `${(mb / 1024).toFixed(1)} GB`;
+  return `${mb} MB`;
 }

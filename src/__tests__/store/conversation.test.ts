@@ -59,10 +59,9 @@ describe('Conversation Store', () => {
     // KNOWN BUG: Currently all agents share the same conversation.
     // This test SHOULD FAIL until the bug is fixed.
 
-    const store = useAppStore.getState();
-
     // Create a conversation with 'general' agent
-    store.switchAgent('general');
+    switchAgent('general');
+    const store = useAppStore.getState();
     const convId = store.createConversation('General Chat', 'general');
     useAppStore.getState().addMessage(convId, {
       conversationId: convId,
@@ -70,8 +69,8 @@ describe('Conversation Store', () => {
       content: 'Message to general',
     });
 
-    // Switch to 'coder' agent using switchAgent (which filters conversations by agent)
-    useAppStore.getState().switchAgent('coder');
+    // Switch to 'coder' agent using standalone switchAgent (which filters conversations by agent)
+    switchAgent('coder');
 
     // After switching agents, a new conversation context should be active
     // or the active conversation should change to one associated with the coder agent.
