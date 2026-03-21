@@ -3,6 +3,7 @@ import { useAppStore } from '../../store/app-store';
 import { MessageBubble } from './MessageBubble';
 import { ThinkingIndicator } from './ThinkingIndicator';
 import { HandoffApproval, type ApprovalTier } from './HandoffApproval';
+import { InlineDecisionCard } from './InlineDecisionCard';
 import type { AgentType, HandoffProposal } from '../../types/agent';
 
 export function MessageList() {
@@ -16,6 +17,8 @@ export function MessageList() {
   const isRouteApproved = useAppStore((s) => s.isRouteApproved);
   const approveRoute = useAppStore((s) => s.approveRoute);
   const setAutoApproveAll = useAppStore((s) => s.setAutoApproveAll);
+  const resolveDecision = useAppStore((s) => s.resolveDecision);
+  const decisions = useAppStore((s) => s.decisions);
   const bottomRef = useRef<HTMLDivElement>(null);
 
   const messages = conversation?.messages ?? [];
@@ -29,6 +32,7 @@ export function MessageList() {
   const executeHandoff = useCallback(
     (proposal: HandoffProposal) => {
       proposal.status = 'approved';
+      resolveDecision(proposal.id, 'approve-once');
       setActiveAgent(proposal.toAgent);
       addMessage(conversationId, {
         conversationId,
@@ -38,24 +42,27 @@ export function MessageList() {
         metadata: { handoffId: proposal.id, handoffApproved: true },
       });
     },
-    [conversationId, setActiveAgent, addMessage],
+    [conversationId, setActiveAgent, addMessage, resolveDecision],
   );
 
   const handleApprove = useCallback(
     (proposal: HandoffProposal, tier: ApprovalTier) => {
       if (tier === 'route') {
         approveRoute(proposal.fromAgent, proposal.toAgent);
+        resolveDecision(proposal.id, 'approve-route');
       } else if (tier === 'all') {
         setAutoApproveAll(true);
+        resolveDecision(proposal.id, 'approve-all');
       }
       executeHandoff(proposal);
     },
-    [executeHandoff, approveRoute, setAutoApproveAll],
+    [executeHandoff, approveRoute, setAutoApproveAll, resolveDecision],
   );
 
   const handleReject = useCallback(
     (proposal: HandoffProposal) => {
       proposal.status = 'rejected';
+      resolveDecision(proposal.id, 'reject');
       addMessage(conversationId, {
         conversationId,
         role: 'system',
@@ -64,13 +71,14 @@ export function MessageList() {
         metadata: { handoffId: proposal.id, handoffRejected: true },
       });
     },
-    [conversationId, addMessage],
+    [conversationId, addMessage, resolveDecision],
   );
 
   const handleRedirect = useCallback(
     (proposal: HandoffProposal, redirectTo: AgentType) => {
       proposal.status = 'redirected';
       proposal.redirectedTo = redirectTo;
+      resolveDecision(proposal.id, 'approve-once');
       setActiveAgent(redirectTo);
       addMessage(conversationId, {
         conversationId,
@@ -80,7 +88,14 @@ export function MessageList() {
         metadata: { handoffId: proposal.id, handoffRedirected: true, redirectedTo: redirectTo },
       });
     },
-    [conversationId, setActiveAgent, addMessage],
+    [conversationId, setActiveAgent, addMessage, resolveDecision],
+  );
+
+  const handleDecisionResolve = useCallback(
+    (decisionId: string, optionId: string) => {
+      resolveDecision(decisionId, optionId);
+    },
+    [resolveDecision],
   );
 
   // Auto-approve pending handoffs if route is pre-approved
@@ -126,6 +141,20 @@ export function MessageList() {
                 autoApproved={wasAutoApproved}
               />
             );
+          }
+          if (msg.metadata?.isDecision && msg.metadata.decisionId) {
+            const decision = decisions.find(
+              (d) => d.id === msg.metadata!.decisionId,
+            );
+            if (decision) {
+              return (
+                <InlineDecisionCard
+                  key={msg.id}
+                  decision={decision}
+                  onResolve={handleDecisionResolve}
+                />
+              );
+            }
           }
           return <MessageBubble key={msg.id} message={msg} />;
         })}

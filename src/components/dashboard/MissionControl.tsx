@@ -98,10 +98,10 @@ export function MissionControl() {
       <div className="flex h-[calc(100dvh-3rem)] overflow-hidden">
         {/* Dashboard side */}
         <div className="flex-1 overflow-y-auto p-6 min-w-0">
-          <h2 className="text-lg font-semibold text-text-primary mb-4">Team Dashboard</h2>
-
-          {/* Decision queue */}
-          <DecisionQueue onResolve={handleDecisionResolve} />
+          <div className="flex items-center gap-3 mb-4">
+            <h2 className="text-lg font-semibold text-text-primary">Team Dashboard</h2>
+            <DecisionBadge />
+          </div>
 
           {/* Agent grid */}
           <div className="grid grid-cols-2 gap-4 max-md:grid-cols-1">
