@@ -32,28 +32,28 @@ export interface LLMProvider {
 
 export const RECOMMENDED_MODELS = [
   {
+    id: 'Hermes-2-Pro-Llama-3-8B-q4f16_1-MLC',
+    name: 'Hermes 2 Pro Llama 3 8B',
+    size: '~4GB',
+    description: 'Best for agents. Optimized for function calling and tool use.',
+  },
+  {
+    id: 'Hermes-3-Llama-3.1-8B-q4f16_1-MLC',
+    name: 'Hermes 3 Llama 3.1 8B',
+    size: '~4GB',
+    description: 'Latest Hermes. Strong function calling and instruction following.',
+  },
+  {
     id: 'Llama-3.1-8B-Instruct-q4f16_1-MLC',
     name: 'Llama 3.1 8B Instruct',
     size: '~4GB',
-    description: 'Good balance of quality and size. Supports tool/function calling.',
+    description: 'General purpose. Does not support tool calling.',
   },
   {
     id: 'Phi-3.5-mini-instruct-q4f16_1-MLC',
     name: 'Phi 3.5 Mini Instruct',
     size: '~2GB',
-    description: 'Smaller, faster, decent quality for simpler tasks.',
-  },
-  {
-    id: 'Qwen2.5-7B-Instruct-q4f16_1-MLC',
-    name: 'Qwen 2.5 7B Instruct',
-    size: '~4GB',
-    description: 'Strong multilingual support, good at structured output.',
-  },
-  {
-    id: 'Hermes-2-Pro-Llama-3-8B-q4f16_1-MLC',
-    name: 'Hermes 2 Pro Llama 3 8B',
-    size: '~4GB',
-    description: 'Optimized for function calling and tool use.',
+    description: 'Smallest/fastest. Does not support tool calling.',
   },
 ] as const;
 

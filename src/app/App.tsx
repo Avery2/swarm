@@ -12,7 +12,7 @@ import { checkWebGPUSupport, RECOMMENDED_MODELS } from '../llm/engine';
 import type { AgentType } from '../types/agent';
 import { AlertTriangle } from 'lucide-react';
 
-const DEFAULT_MODEL = RECOMMENDED_MODELS[1].id; // Phi 3.5 Mini — smallest/fastest
+const DEFAULT_MODEL = RECOMMENDED_MODELS[0].id; // Hermes 2 Pro — supports function calling
 const AGENT_KEYS: AgentType[] = ['manager', 'general', 'coder', 'pm', 'designer'];
 
 export function App() {
