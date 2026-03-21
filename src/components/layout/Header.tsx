@@ -37,6 +37,8 @@ export function Header() {
 
       <div className="flex-1" />
 
+      <span className="text-xs text-text-tertiary select-none">v{__APP_VERSION__}</span>
+
       {/* Right panel toggle */}
       <button
         onClick={toggleRightPanel}

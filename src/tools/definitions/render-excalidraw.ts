@@ -45,6 +45,7 @@ const renderExcalidraw: ToolDefinition = {
         type: 'diagram-excalidraw',
         name: 'drawing.excalidraw',
         content: JSON.stringify(elements),
+        creatorAgent: 'general',
         createdAt: Date.now(),
         updatedAt: Date.now(),
       }],

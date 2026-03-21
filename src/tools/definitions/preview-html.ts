@@ -36,6 +36,7 @@ const previewHtml: ToolDefinition = {
         name: 'preview.html',
         content: html,
         language: 'html',
+        creatorAgent: 'general',
         createdAt: Date.now(),
         updatedAt: Date.now(),
       }],

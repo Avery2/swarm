@@ -9,6 +9,9 @@ function toDBRow(a: Artifact): DBArtifact {
     name: a.name,
     content: a.content,
     language: a.language,
+    creatorAgent: a.creatorAgent,
+    sharedWith: a.sharedWith ? JSON.stringify(a.sharedWith) : undefined,
+    handoffId: a.handoffId,
     createdAt: a.createdAt,
     updatedAt: a.updatedAt,
   };
@@ -22,12 +25,28 @@ function fromDBRow(row: DBArtifact): Artifact {
     name: row.name,
     content: row.content,
     language: row.language,
+    creatorAgent: (row.creatorAgent || 'general') as Artifact['creatorAgent'],
+    sharedWith: row.sharedWith ? JSON.parse(row.sharedWith) : undefined,
+    handoffId: row.handoffId,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
 }
 
 export const artifactRepo = {
+  async getAll(): Promise<Artifact[]> {
+    const rows = await db.artifacts.orderBy('createdAt').reverse().toArray();
+    return rows.map(fromDBRow);
+  },
+
+  async getByAgent(creatorAgent: string): Promise<Artifact[]> {
+    const rows = await db.artifacts
+      .where('creatorAgent')
+      .equals(creatorAgent)
+      .sortBy('createdAt');
+    return rows.map(fromDBRow);
+  },
+
   async getByConversation(conversationId: string): Promise<Artifact[]> {
     const rows = await db.artifacts
       .where('conversationId')

@@ -1,5 +1,7 @@
 /// <reference types="vite/client" />
 
+declare const __APP_VERSION__: string;
+
 // WebGPU types (minimal declarations for navigator.gpu)
 interface GPU {
   requestAdapter(options?: GPURequestAdapterOptions): Promise<GPUAdapter | null>;

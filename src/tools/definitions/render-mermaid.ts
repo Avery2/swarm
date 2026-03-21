@@ -38,6 +38,7 @@ const renderMermaid: ToolDefinition = {
           type: 'diagram-mermaid',
           name: 'diagram.mmd',
           content: definition,
+          creatorAgent: 'general',
           createdAt: Date.now(),
           updatedAt: Date.now(),
         }],

@@ -45,6 +45,7 @@ const createFile: ToolDefinition = {
         name,
         content,
         language,
+        creatorAgent: 'general',
         createdAt: Date.now(),
         updatedAt: Date.now(),
       }],

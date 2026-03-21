@@ -31,6 +31,8 @@ const getInitialTheme = (): Theme => {
   if (typeof window === 'undefined') return 'dark';
   const stored = localStorage.getItem('swarm-theme');
   if (stored === 'light' || stored === 'dark') return stored;
+  // Detect system preference via matchMedia
+  if (window.matchMedia?.('(prefers-color-scheme: light)').matches) return 'light';
   return 'dark';
 };
 

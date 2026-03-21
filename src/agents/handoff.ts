@@ -1,6 +1,7 @@
 import { nanoid } from 'nanoid';
 import type { AgentType, HandoffProposal, HandoffRequest } from '@/types/agent';
 import type { Message } from '@/types/message';
+import type { Artifact } from '@/types/tool';
 import { agentDefinitions } from './definitions';
 
 /**
@@ -46,6 +47,7 @@ export function createHandoffProposal(
  */
 export function buildHandoffContextMessage(
   proposal: HandoffProposal | HandoffRequest,
+  artifacts?: Artifact[],
 ): string {
   const fromName = agentDefinitions[proposal.fromAgent].name;
   const toName = agentDefinitions[proposal.toAgent].name;
@@ -55,6 +57,12 @@ export function buildHandoffContextMessage(
   }
   if (proposal.context) {
     msg += `\nContext summary: ${proposal.context}`;
+  }
+  if (artifacts && artifacts.length > 0) {
+    msg += `\nAvailable artifacts from this conversation:`;
+    for (const a of artifacts) {
+      msg += `\n  - "${a.name}" (${a.type}, created by ${a.creatorAgent})`;
+    }
   }
   return msg;
 }
@@ -66,6 +74,7 @@ export function buildHandoffContextMessage(
 export function buildHandoffMessages(
   proposal: HandoffProposal,
   conversationId: string,
+  artifacts?: Artifact[],
 ): Message[] {
   const targetAgent = 'redirectedTo' in proposal && proposal.redirectedTo
     ? proposal.redirectedTo
@@ -78,7 +87,7 @@ export function buildHandoffMessages(
     content: buildHandoffContextMessage({
       ...proposal,
       toAgent: targetAgent,
-    }),
+    }, artifacts),
     agentType: targetAgent,
     timestamp: Date.now(),
     metadata: {

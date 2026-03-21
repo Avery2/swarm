@@ -48,6 +48,10 @@ export const messageRepo = {
     await db.messages.bulkAdd(msgs.map(toDBMessage));
   },
 
+  async update(id: string, changes: Partial<Pick<DBMessage, 'content' | 'metadata'>>): Promise<void> {
+    await db.messages.update(id, changes);
+  },
+
   async remove(id: string): Promise<void> {
     await db.messages.delete(id);
   },

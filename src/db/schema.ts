@@ -28,6 +28,9 @@ export interface DBArtifact {
   name: string;
   content: string;
   language?: string;
+  creatorAgent: string;
+  sharedWith?: string;
+  handoffId?: string;
   createdAt: number;
   updatedAt: number;
 }
@@ -49,6 +52,19 @@ db.version(1).stores({
   messages: 'id, conversationId, role, agentType, timestamp',
   artifacts: 'id, conversationId, type, name, createdAt',
   settings: 'key',
+});
+
+db.version(2).stores({
+  conversations: 'id, title, createdAt, updatedAt',
+  messages: 'id, conversationId, role, agentType, timestamp',
+  artifacts: 'id, conversationId, type, name, creatorAgent, createdAt',
+  settings: 'key',
+}).upgrade((tx) => {
+  return tx.table('artifacts').toCollection().modify((artifact) => {
+    if (!artifact.creatorAgent) {
+      artifact.creatorAgent = 'general';
+    }
+  });
 });
 
 export { db };

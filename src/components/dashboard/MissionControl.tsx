@@ -3,6 +3,8 @@ import { useAppStore, switchAgent } from '../../store/app-store';
 import { AgentCard } from './AgentCard';
 import { ActivityFeed, type FeedItem } from './ActivityFeed';
 import { DetailPanel } from './DetailPanel';
+import { WorkspacePanel } from '../artifacts/WorkspacePanel';
+import { DecisionBadge } from './DecisionBadge';
 import type { AgentType } from '../../types/agent';
 import { Bot, Settings, Cpu } from 'lucide-react';
 
@@ -98,6 +100,9 @@ export function MissionControl() {
         <div className="flex-1 overflow-y-auto p-6 min-w-0">
           <h2 className="text-lg font-semibold text-text-primary mb-4">Team Dashboard</h2>
 
+          {/* Decision queue */}
+          <DecisionQueue onResolve={handleDecisionResolve} />
+
           {/* Agent grid */}
           <div className="grid grid-cols-2 gap-4 max-md:grid-cols-1">
             {AGENT_IDS.map((agentId) => (
@@ -113,6 +118,9 @@ export function MissionControl() {
               />
             ))}
           </div>
+
+          {/* Artifacts workspace */}
+          <WorkspacePanel />
 
           {/* Activity feed */}
           <ActivityFeed items={feedItems} />

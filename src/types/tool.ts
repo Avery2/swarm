@@ -32,6 +32,9 @@ export interface Artifact {
   name: string;
   content: string;
   language?: string;
+  creatorAgent: AgentType;
+  sharedWith?: AgentType[];
+  handoffId?: string;
   createdAt: number;
   updatedAt: number;
 }

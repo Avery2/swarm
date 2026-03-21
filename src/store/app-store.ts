@@ -3,15 +3,17 @@ import { createUISlice, type UISlice } from './slices/ui-slice';
 import { createAgentSlice, type AgentSlice } from './slices/agent-slice';
 import { createConversationSlice, type ConversationSlice } from './slices/conversation-slice';
 import { createLLMSlice, type LLMSlice } from './slices/llm-slice';
+import { createDecisionSlice, type DecisionSlice } from './slices/decision-slice';
 import { requestPersistentStorage } from '../db/schema';
 
-export type AppStore = UISlice & AgentSlice & ConversationSlice & LLMSlice;
+export type AppStore = UISlice & AgentSlice & ConversationSlice & LLMSlice & DecisionSlice;
 
 export const useAppStore = create<AppStore>()((...a) => ({
   ...createUISlice(...a),
   ...createAgentSlice(...a),
   ...createConversationSlice(...a),
   ...createLLMSlice(...a),
+  ...createDecisionSlice(...a),
 }));
 
 /**

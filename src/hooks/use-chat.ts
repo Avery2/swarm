@@ -3,12 +3,14 @@ import { useAppStore } from '@/store/app-store';
 import { Orchestrator } from '@/agents/orchestrator';
 import { LLMChatAdapter } from '@/llm/llm-chat-adapter';
 import { getSharedProvider } from '@/llm/provider-singleton';
-import { MockToolExecutor } from '@/tools/mock-executor';
+import { RealToolExecutor } from '@/tools/executor';
 import { nanoid } from 'nanoid';
 import type { HandoffProposal } from '@/types/agent';
 import type { Message } from '@/types/message';
+import type { Decision } from '@/types/decision';
+import { agentDefinitions, getDefaultEnabledTools } from '@/agents/definitions';
 
-const toolExecutor = new MockToolExecutor();
+const toolExecutor = new RealToolExecutor();
 
 /**
  * Hook that wires up the full chat flow:
@@ -103,7 +105,8 @@ export function useChat() {
       const conv = useAppStore.getState().conversations.find((c) => c.id === convId);
       const messages = conv?.messages.filter((m) => m.id !== assistantMsgId) ?? [];
 
-      const turn = await orchestrator.runTurn(messages, activeAgent);
+      const enabledToolIds = getDefaultEnabledTools(activeAgent);
+      const turn = await orchestrator.runTurn(messages, activeAgent, enabledToolIds);
 
       // Update the placeholder with the final response
       if (turn.finalResponse) {
@@ -176,4 +179,28 @@ function handleHandoffProposal(
     },
   };
   store.pushMessage(convId, handoffMsg);
+
+  // Push a Decision to the central decision queue
+  const fromName = agentDefinitions[proposal.fromAgent].name;
+  const toName = agentDefinitions[proposal.toAgent].name;
+  const decision: Decision = {
+    id: proposal.id,
+    type: 'handoff',
+    agentType: proposal.fromAgent,
+    title: `Hand off to ${toName}`,
+    description: proposal.reason,
+    status: 'pending',
+    createdAt: Date.now(),
+    options: [
+      { id: 'approve-once', label: 'Approve once', variant: 'primary', tier: 'once' },
+      { id: 'approve-route', label: `Always ${fromName} \u2192 ${toName}`, variant: 'primary', tier: 'route' },
+      { id: 'approve-all', label: 'Approve all', variant: 'neutral', tier: 'all' },
+      { id: 'reject', label: 'Reject', variant: 'danger' },
+    ],
+    metadata: {
+      handoffProposal: proposal,
+      conversationId: convId,
+    },
+  };
+  store.addDecision(decision);
 }

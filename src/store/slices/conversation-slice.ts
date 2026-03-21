@@ -129,6 +129,8 @@ export const createConversationSlice: StateCreator<ConversationSlice, [], [], Co
           : c,
       ),
     }));
+    // Persist updated content to IndexedDB (debounced naturally by streaming cadence)
+    messageRepo.update(messageId, { content }).catch(console.error);
   },
 
   getActiveConversation: () => {

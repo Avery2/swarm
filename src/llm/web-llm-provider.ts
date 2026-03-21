@@ -1,6 +1,16 @@
 import * as webllm from '@mlc-ai/web-llm';
 import type { LLMProvider, LLMRequest, LLMStreamChunk, LLMToolCall } from './engine';
 
+/** Hermes models support function calling but reject custom system prompts when tools are present. */
+function isHermesModel(modelId: string): boolean {
+  return /hermes/i.test(modelId);
+}
+
+/** Only Hermes models currently support web-llm's native tool calling. */
+function supportsToolCalling(modelId: string): boolean {
+  return isHermesModel(modelId);
+}
+
 export class WebLLMProvider implements LLMProvider {
   private engine: webllm.MLCEngineInterface | null = null;
   private loadedModelId: string | null = null;
@@ -32,7 +42,12 @@ export class WebLLMProvider implements LLMProvider {
       throw new Error('LLM engine not loaded. Call load() first.');
     }
 
-    const messages = request.messages.map((msg) => {
+    const modelId = this.loadedModelId ?? '';
+    const hasTools = !!(request.tools && request.tools.length > 0);
+    const modelSupportsTools = supportsToolCalling(modelId);
+
+    // Build messages, handling Hermes system-prompt restriction
+    let mappedMessages = request.messages.map((msg) => {
       if (msg.role === 'tool') {
         return {
           role: msg.role as 'tool',
@@ -46,8 +61,23 @@ export class WebLLMProvider implements LLMProvider {
       };
     });
 
+    // Hermes models reject custom system prompts when tools are specified.
+    // Move system message content into a user message prefix instead.
+    if (hasTools && modelSupportsTools) {
+      const systemMsg = mappedMessages.find((m) => m.role === 'system');
+      if (systemMsg) {
+        const systemContent = systemMsg.content;
+        mappedMessages = mappedMessages.filter((m) => m.role !== 'system');
+        // Prepend as a user message with clear framing
+        mappedMessages.unshift({
+          role: 'user' as const,
+          content: `[System Instructions]\n${systemContent}`,
+        });
+      }
+    }
+
     const completionRequest: webllm.ChatCompletionRequest = {
-      messages,
+      messages: mappedMessages,
       stream: true,
       stream_options: { include_usage: true },
       temperature: request.temperature,
@@ -55,7 +85,8 @@ export class WebLLMProvider implements LLMProvider {
       stop: request.stopSequences,
     };
 
-    if (request.tools && request.tools.length > 0) {
+    // Only send tools if the model actually supports native tool calling
+    if (hasTools && modelSupportsTools) {
       completionRequest.tools = request.tools as webllm.ChatCompletionTool[];
       completionRequest.tool_choice = 'auto';
     }
