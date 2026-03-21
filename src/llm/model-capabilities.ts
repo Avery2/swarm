@@ -13,17 +13,29 @@ const CONSERVATIVE_DEFAULT: ModelCapabilities = {
 };
 
 const MODEL_CAPABILITIES: Record<string, ModelCapabilities> = {
+  'Qwen3-8B-q4f16_1-MLC': {
+    supportsNativeFunctionCalling: false,
+    supportsSystemPromptWithTools: true,
+    maxContextTokens: 32768,
+    toolCallFormat: 'json-text',
+  },
+  'Qwen3-4B-q4f16_1-MLC': {
+    supportsNativeFunctionCalling: false,
+    supportsSystemPromptWithTools: true,
+    maxContextTokens: 32768,
+    toolCallFormat: 'json-text',
+  },
   'Hermes-2-Pro-Llama-3-8B-q4f16_1-MLC': {
     supportsNativeFunctionCalling: true,
     supportsSystemPromptWithTools: false,
     maxContextTokens: 8192,
-    toolCallFormat: 'native',
+    toolCallFormat: 'json-text',
   },
   'Hermes-3-Llama-3.1-8B-q4f16_1-MLC': {
     supportsNativeFunctionCalling: true,
     supportsSystemPromptWithTools: false,
     maxContextTokens: 8192,
-    toolCallFormat: 'native',
+    toolCallFormat: 'json-text',
   },
   'Llama-3.1-8B-Instruct-q4f16_1-MLC': {
     supportsNativeFunctionCalling: false,
@@ -41,12 +53,21 @@ const MODEL_CAPABILITIES: Record<string, ModelCapabilities> = {
 
 const FALLBACK_PATTERNS: Array<{ pattern: RegExp; capabilities: ModelCapabilities }> = [
   {
+    pattern: /qwen/i,
+    capabilities: {
+      supportsNativeFunctionCalling: false,
+      supportsSystemPromptWithTools: true,
+      maxContextTokens: 32768,
+      toolCallFormat: 'json-text',
+    },
+  },
+  {
     pattern: /hermes/i,
     capabilities: {
       supportsNativeFunctionCalling: true,
       supportsSystemPromptWithTools: false,
       maxContextTokens: 8192,
-      toolCallFormat: 'native',
+      toolCallFormat: 'json-text',
     },
   },
 ];

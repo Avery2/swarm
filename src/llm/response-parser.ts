@@ -58,7 +58,17 @@ function tryParseToolCall(
   try {
     obj = JSON.parse(raw);
   } catch {
-    return null;
+    // Attempt basic JSON repair: trailing commas, single quotes, unquoted keys
+    const repaired = repairJson(raw);
+    if (repaired) {
+      try {
+        obj = JSON.parse(repaired);
+      } catch {
+        return null;
+      }
+    } else {
+      return null;
+    }
   }
 
   if (typeof obj !== 'object' || obj === null) return null;
@@ -89,4 +99,16 @@ function tryParseToolCall(
   }
 
   return null;
+}
+
+function repairJson(text: string): string | null {
+  let s = text.trim();
+  // Remove trailing commas before } or ]
+  s = s.replace(/,\s*([}\]])/g, '$1');
+  // Replace single quotes with double quotes (simple cases only)
+  s = s.replace(/'/g, '"');
+  // Quote unquoted keys: {key: -> {"key":
+  s = s.replace(/([{,]\s*)([a-zA-Z_]\w*)\s*:/g, '$1"$2":');
+  // Only return if we actually changed something
+  return s !== text.trim() ? s : null;
 }

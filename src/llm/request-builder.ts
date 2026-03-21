@@ -22,9 +22,13 @@ export function buildAdaptiveRequest(
       `\n\nYou have access to these tools:\n\n${toolDescriptions}\n\n` +
       `To call a tool, respond with EXACTLY this JSON format on its own line:\n` +
       `{"tool_call": {"name": "<tool_name>", "arguments": {<parameters>}}}\n\n` +
+      `Example tool calls:\n` +
+      `{"tool_call": {"name": "search_web", "arguments": {"query": "weather today"}}}\n` +
+      `{"tool_call": {"name": "create_file", "arguments": {"path": "test.txt", "content": "hello"}}}\n\n` +
       `You may call multiple tools by outputting multiple JSON objects, one per line.\n` +
       `After all tool calls, wait for results before continuing.\n` +
-      `If you do not need a tool, respond normally with text.`;
+      `If you do not need a tool, respond normally with text.\n` +
+      `IMPORTANT: Output the JSON exactly as shown. Do not wrap it in markdown code blocks.`;
 
     // Append to system message if one exists, otherwise prepend as system
     const systemIdx = messages.findIndex((m) => m.role === 'system');

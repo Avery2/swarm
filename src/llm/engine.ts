@@ -32,28 +32,40 @@ export interface LLMProvider {
 
 export const RECOMMENDED_MODELS = [
   {
-    id: 'Hermes-2-Pro-Llama-3-8B-q4f16_1-MLC',
-    name: 'Hermes 2 Pro Llama 3 8B',
-    size: '~4GB',
-    description: 'Best for agents. Optimized for function calling and tool use.',
+    id: 'Qwen3-8B-q4f16_1-MLC',
+    name: 'Qwen 3 8B',
+    size: '~5GB',
+    description: 'Best for agents. Strong instruction following and tool use via text.',
+  },
+  {
+    id: 'Qwen3-4B-q4f16_1-MLC',
+    name: 'Qwen 3 4B',
+    size: '~3GB',
+    description: 'Lightweight and capable. Good tool calling for its size.',
   },
   {
     id: 'Hermes-3-Llama-3.1-8B-q4f16_1-MLC',
     name: 'Hermes 3 Llama 3.1 8B',
     size: '~4GB',
-    description: 'Latest Hermes. Strong function calling and instruction following.',
+    description: 'Hermes series. Native function calling available as fallback.',
+  },
+  {
+    id: 'Hermes-2-Pro-Llama-3-8B-q4f16_1-MLC',
+    name: 'Hermes 2 Pro Llama 3 8B',
+    size: '~4GB',
+    description: 'Hermes series. Native function calling available as fallback.',
   },
   {
     id: 'Llama-3.1-8B-Instruct-q4f16_1-MLC',
     name: 'Llama 3.1 8B Instruct',
     size: '~4GB',
-    description: 'General purpose. Does not support tool calling.',
+    description: 'General purpose. Tool calling via text-based prompting.',
   },
   {
     id: 'Phi-3.5-mini-instruct-q4f16_1-MLC',
     name: 'Phi 3.5 Mini Instruct',
     size: '~2GB',
-    description: 'Smallest/fastest. Does not support tool calling.',
+    description: 'Smallest/fastest. Basic tool calling via text-based prompting.',
   },
 ] as const;
 
