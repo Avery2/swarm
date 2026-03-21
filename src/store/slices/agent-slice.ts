@@ -46,8 +46,9 @@ const defaultRuntimeState = (): AgentRuntimeState => ({
 });
 
 export const createAgentSlice: StateCreator<AgentSlice, [], [], AgentSlice> = (set, get) => ({
-  activeAgent: 'general',
+  activeAgent: 'manager',
   agentState: {
+    manager: defaultRuntimeState(),
     coder: defaultRuntimeState(),
     pm: defaultRuntimeState(),
     designer: defaultRuntimeState(),

@@ -1,15 +1,10 @@
 import { useCallback, useRef } from 'react';
 import { useAppStore } from '@/store/app-store';
-import { WebLLMProvider } from '@/llm/web-llm-provider';
+import { getSharedProvider } from '@/llm/provider-singleton';
 import type { LLMRequest, LLMStreamChunk } from '@/llm/engine';
 
-const providerRef = { current: null as WebLLMProvider | null };
-
-function getProvider(): WebLLMProvider {
-  if (!providerRef.current) {
-    providerRef.current = new WebLLMProvider();
-  }
-  return providerRef.current;
+function getProvider() {
+  return getSharedProvider();
 }
 
 export function useLLM() {
@@ -40,6 +35,7 @@ export function useLLM() {
 
       setLLMModelName(modelId);
       setLLMStatus('ready');
+      localStorage.setItem('swarm-last-model', modelId);
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       setLLMError(message);

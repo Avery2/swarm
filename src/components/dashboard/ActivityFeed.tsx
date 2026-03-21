@@ -9,6 +9,7 @@ export interface FeedItem {
 }
 
 const AGENT_DOT_COLORS: Record<AgentType, string> = {
+  manager: 'bg-primary-400',
   coder: 'bg-agent-coder',
   pm: 'bg-agent-pm',
   designer: 'bg-agent-designer',
@@ -16,6 +17,7 @@ const AGENT_DOT_COLORS: Record<AgentType, string> = {
 };
 
 const AGENT_NAMES: Record<AgentType, string> = {
+  manager: 'Manager',
   coder: 'Coder',
   pm: 'PM',
   designer: 'Designer',
@@ -36,8 +38,8 @@ interface ActivityFeedProps {
 
 export function ActivityFeed({ items }: ActivityFeedProps) {
   return (
-    <div className="feed-container">
-      <div className="feed-header">
+    <div className="bg-surface-raised border border-border-subtle rounded-lg mt-4 overflow-y-auto max-h-[200px]">
+      <div className="flex items-center justify-between px-4 py-2.5 border-b border-border-subtle text-sm font-medium text-text-secondary">
         <span>Activity</span>
         <span className="text-2xs text-text-tertiary">{items.length} events</span>
       </div>
@@ -45,11 +47,11 @@ export function ActivityFeed({ items }: ActivityFeedProps) {
         <p className="px-4 py-6 text-center text-xs text-text-tertiary">No activity yet</p>
       ) : (
         items.map((item) => (
-          <div key={item.id} className="feed-item">
+          <div key={item.id} className="flex items-start gap-3 px-4 py-2.5 text-sm border-b border-border-subtle last:border-b-0 animate-fade-up">
             <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${AGENT_DOT_COLORS[item.agentId]}`} />
-            <span className="feed-item-agent">{AGENT_NAMES[item.agentId]}</span>
-            <span className="feed-item-action">{item.action}</span>
-            <span className="feed-item-time">{relativeTime(item.timestamp)}</span>
+            <span className="font-medium text-text-primary whitespace-nowrap">{AGENT_NAMES[item.agentId]}</span>
+            <span className="text-text-secondary flex-1 truncate">{item.action}</span>
+            <span className="text-text-tertiary text-xs whitespace-nowrap">{relativeTime(item.timestamp)}</span>
           </div>
         ))
       )}

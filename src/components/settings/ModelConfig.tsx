@@ -1,5 +1,6 @@
 import { useAppStore } from '../../store/app-store';
 import { RECOMMENDED_MODELS } from '../../llm/engine';
+import { useLLM } from '../../hooks/useLLM';
 import { HardDrive, Zap, Check } from 'lucide-react';
 
 export function ModelConfig() {
@@ -7,6 +8,7 @@ export function ModelConfig() {
   const llmStatus = useAppStore((s) => s.llmStatus);
   const vramUsageMB = useAppStore((s) => s.vramUsageMB);
   const tokensPerSecond = useAppStore((s) => s.tokensPerSecond);
+  const { loadModel } = useLLM();
 
   return (
     <div className="flex flex-col gap-4">
@@ -43,7 +45,8 @@ export function ModelConfig() {
           return (
             <div
               key={model.id}
-              className={`rounded-lg border px-4 py-3 transition-colors ${
+              onClick={() => loadModel(model.id)}
+              className={`rounded-lg border px-4 py-3 transition-colors cursor-pointer ${
                 isActive
                   ? 'border-primary-500/50 bg-primary-500/5'
                   : 'border-border bg-surface-raised hover:bg-surface-overlay'

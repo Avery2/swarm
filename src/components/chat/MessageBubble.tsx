@@ -1,11 +1,21 @@
 import type { Message } from '../../types/message';
 import type { AgentType } from '../../types/agent';
-import { Code2, ClipboardList, Palette, Bot, Wrench, ChevronDown, ChevronRight, Copy, Check } from 'lucide-react';
-import { useState } from 'react';
+import type { Artifact } from '../../types/tool';
+import { useAppStore } from '../../store/app-store';
+import { Code2, ClipboardList, Palette, Bot, Briefcase, Wrench, ChevronDown, ChevronRight, Copy, Check, Maximize2 } from 'lucide-react';
+import React, { useState, Suspense } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 
+const MermaidDiagram = React.lazy(() =>
+  import('../canvas/MermaidDiagram').then((m) => ({ default: m.MermaidDiagram }))
+);
+const CodePreview = React.lazy(() =>
+  import('../canvas/CodePreview').then((m) => ({ default: m.CodePreview }))
+);
+
 const AGENT_CONFIG: Record<AgentType, { icon: typeof Bot; label: string; accentClass: string }> = {
+  manager: { icon: Briefcase, label: 'Manager', accentClass: 'text-primary-400' },
   general: { icon: Bot, label: 'General', accentClass: 'text-agent-general' },
   coder: { icon: Code2, label: 'Coder', accentClass: 'text-agent-coder' },
   pm: { icon: ClipboardList, label: 'PM', accentClass: 'text-agent-pm' },
@@ -111,9 +121,13 @@ function CodeBlock({ language, code }: { language: string; code: string }) {
 
 function ToolCallBlock({ message }: { message: Message }) {
   const [expanded, setExpanded] = useState(false);
+  const openArtifact = useAppStore((s) => s.openArtifact);
   const toolName = message.toolCall?.toolId || 'tool';
   const isSuccess = message.toolResult?.success;
   const statusColor = isSuccess === undefined ? 'text-text-tertiary' : isSuccess ? 'text-success-400' : 'text-danger-400';
+
+  const richContent = getRichToolContent(toolName, message);
+  const artifacts = message.artifacts ?? message.toolResult?.artifacts;
 
   return (
     <div className="ml-9 rounded-lg border border-border bg-surface-raised overflow-hidden">
@@ -128,6 +142,26 @@ function ToolCallBlock({ message }: { message: Message }) {
           {isSuccess === undefined ? 'running...' : isSuccess ? 'done' : 'error'}
         </span>
       </button>
+      {richContent && (
+        <Suspense fallback={<div className="px-3 py-2 text-xs text-text-tertiary">Loading preview...</div>}>
+          <div className="border-t border-border">{richContent}</div>
+        </Suspense>
+      )}
+      {/* Open artifact in right panel */}
+      {artifacts && artifacts.length > 0 && isSuccess && (
+        <div className="border-t border-border px-3 py-1.5 flex gap-2">
+          {artifacts.map((artifact: Artifact) => (
+            <button
+              key={artifact.id}
+              onClick={() => openArtifact(artifact)}
+              className="flex items-center gap-1 rounded px-2 py-1 text-2xs text-text-tertiary hover:bg-surface-overlay hover:text-text-secondary transition-colors"
+            >
+              <Maximize2 size={10} />
+              Open {artifact.name}
+            </button>
+          ))}
+        </div>
+      )}
       {expanded && (
         <div className="border-t border-border px-3 py-2">
           {message.toolCall && (
@@ -152,4 +186,44 @@ function ToolCallBlock({ message }: { message: Message }) {
       )}
     </div>
   );
+}
+
+function getRichToolContent(toolName: string, message: Message): React.ReactNode | null {
+  const result = message.toolResult;
+  if (!result?.success) return null;
+
+  if (toolName === 'render_mermaid') {
+    const definition = message.toolCall?.parameters?.['definition'] as string | undefined;
+    if (definition) {
+      return (
+        <div className="p-3 max-h-[300px] overflow-auto bg-surface-inset">
+          <MermaidDiagram definition={definition} />
+        </div>
+      );
+    }
+  }
+
+  if (toolName === 'run_javascript') {
+    const code = message.toolCall?.parameters?.['code'] as string | undefined;
+    if (code) {
+      return (
+        <div className="h-[250px]">
+          <CodePreview code={code} mode="js" autoRun />
+        </div>
+      );
+    }
+  }
+
+  if (toolName === 'preview_html') {
+    const html = message.toolCall?.parameters?.['html'] as string | undefined;
+    if (html) {
+      return (
+        <div className="h-[300px]">
+          <CodePreview code={html} mode="html" autoRun />
+        </div>
+      );
+    }
+  }
+
+  return null;
 }

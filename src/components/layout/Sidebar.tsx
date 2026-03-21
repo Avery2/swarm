@@ -1,4 +1,4 @@
-import { useAppStore } from '../../store/app-store';
+import { useAppStore, switchAgent } from '../../store/app-store';
 import type { AgentType } from '../../types/agent';
 import {
   MessageSquare,
@@ -6,6 +6,7 @@ import {
   Settings,
   Sun,
   Moon,
+  Briefcase,
   Code2,
   ClipboardList,
   Palette,
@@ -14,6 +15,7 @@ import {
 } from 'lucide-react';
 
 const AGENTS: { id: AgentType; name: string; icon: typeof Bot; color: string }[] = [
+  { id: 'manager', name: 'Manager', icon: Briefcase, color: 'bg-primary-500/20 text-primary-400' },
   { id: 'general', name: 'General', icon: Bot, color: 'bg-agent-general/20 text-agent-general' },
   { id: 'coder', name: 'Coder', icon: Code2, color: 'bg-agent-coder/20 text-agent-coder' },
   { id: 'pm', name: 'PM', icon: ClipboardList, color: 'bg-agent-pm/20 text-agent-pm' },
@@ -23,7 +25,6 @@ const AGENTS: { id: AgentType; name: string; icon: typeof Bot; color: string }[]
 export function Sidebar() {
   const sidebarOpen = useAppStore((s) => s.sidebarOpen);
   const activeAgent = useAppStore((s) => s.activeAgent);
-  const setActiveAgent = useAppStore((s) => s.setActiveAgent);
   const theme = useAppStore((s) => s.theme);
   const toggleTheme = useAppStore((s) => s.toggleTheme);
   const setSettingsOpen = useAppStore((s) => s.setSettingsOpen);
@@ -58,7 +59,7 @@ export function Sidebar() {
           return (
             <button
               key={agent.id}
-              onClick={() => setActiveAgent(agent.id)}
+              onClick={() => switchAgent(agent.id)}
               title={`${agent.name} (Cmd+${idx + 1})`}
               className={`flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm transition-colors ${
                 isActive
@@ -84,7 +85,7 @@ export function Sidebar() {
           Conversations
         </span>
         <button
-          onClick={() => createConversation()}
+          onClick={() => createConversation(undefined, activeAgent)}
           className="rounded-md p-1 text-text-tertiary hover:bg-surface-raised hover:text-text-secondary transition-colors"
           title="New conversation"
         >
@@ -92,11 +93,11 @@ export function Sidebar() {
         </button>
       </div>
       <div className="flex-1 overflow-y-auto px-2">
-        {conversations.length === 0 ? (
+        {conversations.filter((c) => c.activeAgent === activeAgent).length === 0 ? (
           <p className="px-2.5 py-4 text-xs text-text-tertiary">No conversations yet</p>
         ) : (
           <div className="flex flex-col gap-0.5">
-            {conversations.map((conv) => (
+            {conversations.filter((c) => c.activeAgent === activeAgent).map((conv) => (
               <div
                 key={conv.id}
                 className={`group flex items-center gap-2 rounded-md px-2.5 py-1.5 text-sm cursor-pointer transition-colors ${

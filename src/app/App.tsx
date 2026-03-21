@@ -1,21 +1,29 @@
-import { useEffect, useState } from 'react';
-import { useAppStore } from '../store/app-store';
+import { useEffect, useRef, useState } from 'react';
+import { useAppStore, switchAgent } from '../store/app-store';
 import { AppLayout } from '../components/layout/AppLayout';
 import { Header } from '../components/layout/Header';
 import { ChatPanel } from '../components/chat/ChatPanel';
 import { SettingsPanel } from '../components/settings/SettingsPanel';
 import { MissionControl } from '../components/dashboard/MissionControl';
-import { checkWebGPUSupport } from '../llm/engine';
+import { ArtifactPanel } from '../components/canvas/ArtifactPanel';
+import { ModelLoadingOverlay } from '../components/onboarding/ModelLoadingOverlay';
+import { useLLM } from '../hooks/useLLM';
+import { checkWebGPUSupport, RECOMMENDED_MODELS } from '../llm/engine';
 import type { AgentType } from '../types/agent';
 import { AlertTriangle } from 'lucide-react';
 
-const AGENT_KEYS: AgentType[] = ['general', 'coder', 'pm', 'designer'];
+const DEFAULT_MODEL = RECOMMENDED_MODELS[1].id; // Phi 3.5 Mini — smallest/fastest
+const AGENT_KEYS: AgentType[] = ['manager', 'general', 'coder', 'pm', 'designer'];
 
 export function App() {
-  const setActiveAgent = useAppStore((s) => s.setActiveAgent);
   const theme = useAppStore((s) => s.theme);
   const viewMode = useAppStore((s) => s.viewMode);
+  const llmStatus = useAppStore((s) => s.llmStatus);
+  const llmProgress = useAppStore((s) => s.llmProgress);
+  const llmError = useAppStore((s) => s.llmError);
   const [webGPUError, setWebGPUError] = useState<string | null>(null);
+  const { loadModel } = useLLM();
+  const autoLoadAttempted = useRef(false);
 
   // Apply theme class on mount
   useEffect(() => {
@@ -32,24 +40,52 @@ export function App() {
     });
   }, []);
 
-  // Keyboard shortcuts: Cmd+1..4 for agent switching
+  // Auto-load only if user has downloaded before (model is cached)
+  useEffect(() => {
+    if (autoLoadAttempted.current) return;
+    if (llmStatus !== 'idle') return;
+    const lastModel = localStorage.getItem('swarm-last-model');
+    if (lastModel) {
+      autoLoadAttempted.current = true;
+      loadModel(lastModel);
+    }
+  }, [llmStatus, loadModel]);
+
+  const modelReady = llmStatus === 'ready' || llmStatus === 'generating';
+  const needsSetup = llmStatus === 'idle' && !localStorage.getItem('swarm-last-model');
+  const isDownloading = llmStatus === 'loading';
+
+  // Keyboard shortcuts: Cmd+1..5 for agent switching
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key >= '1' && e.key <= '4') {
+      if ((e.metaKey || e.ctrlKey) && e.key >= '1' && e.key <= '5') {
         e.preventDefault();
         const idx = parseInt(e.key, 10) - 1;
         const agent = AGENT_KEYS[idx];
         if (agent) {
-          setActiveAgent(agent);
+          switchAgent(agent);
         }
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [setActiveAgent]);
+  }, []);
 
   return (
     <>
+      {/* Progress overlay while model downloads — app is visible underneath */}
+      {(isDownloading || (llmStatus === 'error' && !modelReady)) && (
+        <ModelLoadingOverlay
+          progress={llmProgress}
+          error={llmError}
+          onRetry={() => {
+            autoLoadAttempted.current = false;
+            const modelId = localStorage.getItem('swarm-last-model') || DEFAULT_MODEL;
+            loadModel(modelId);
+          }}
+        />
+      )}
+
       {viewMode === 'dashboard' ? (
         <>
           {webGPUError && <WebGPUBanner message={webGPUError} onDismiss={() => setWebGPUError(null)} />}
@@ -64,6 +100,7 @@ export function App() {
               <ChatPanel />
             </>
           }
+          rightPanel={<ArtifactPanel />}
         />
       )}
       <SettingsPanel />

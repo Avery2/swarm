@@ -16,7 +16,7 @@ const handoffToAgent: ToolDefinition = {
     properties: {
       target_agent: {
         type: 'string',
-        enum: ['coder', 'pm', 'designer', 'general'],
+        enum: ['manager', 'coder', 'pm', 'designer', 'general'],
         description: 'The agent to hand off to.',
       },
       reason: {
@@ -30,7 +30,7 @@ const handoffToAgent: ToolDefinition = {
     },
     required: ['target_agent', 'reason'],
   },
-  availableTo: ['coder', 'pm', 'designer', 'general'],
+  availableTo: ['manager', 'coder', 'pm', 'designer', 'general'],
   async execute(params: Record<string, unknown>): Promise<ToolResult> {
     // This should be intercepted by the orchestrator.
     // If we reach here, return success so the loop can continue.

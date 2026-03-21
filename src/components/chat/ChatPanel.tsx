@@ -5,6 +5,7 @@ import { Bot } from 'lucide-react';
 
 export function ChatPanel() {
   const activeConversationId = useAppStore((s) => s.activeConversationId);
+  const activeAgent = useAppStore((s) => s.activeAgent);
   const createConversation = useAppStore((s) => s.createConversation);
 
   if (!activeConversationId) {
@@ -20,7 +21,7 @@ export function ChatPanel() {
           </p>
         </div>
         <button
-          onClick={() => createConversation()}
+          onClick={() => createConversation(undefined, activeAgent)}
           className="mt-2 rounded-lg bg-primary-600 px-4 py-2 text-sm font-medium text-white hover:bg-primary-500 transition-colors"
         >
           New conversation

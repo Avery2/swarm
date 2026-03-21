@@ -1,26 +1,62 @@
-import { useState } from 'react';
-import { useAppStore } from '../../store/app-store';
+import { useState, useMemo } from 'react';
+import { useAppStore, switchAgent } from '../../store/app-store';
 import { AgentCard } from './AgentCard';
 import { ActivityFeed, type FeedItem } from './ActivityFeed';
 import { DetailPanel } from './DetailPanel';
 import type { AgentType } from '../../types/agent';
 import { Bot, Settings, Cpu } from 'lucide-react';
 
-const AGENT_IDS: AgentType[] = ['coder', 'pm', 'designer', 'general'];
+const AGENT_IDS: AgentType[] = ['manager', 'coder', 'pm', 'designer', 'general'];
 
 export function MissionControl() {
   const agentState = useAppStore((s) => s.agentState);
-  const setActiveAgent = useAppStore((s) => s.setActiveAgent);
   const setSettingsOpen = useAppStore((s) => s.setSettingsOpen);
   const llmModelName = useAppStore((s) => s.llmModelName);
   const llmStatus = useAppStore((s) => s.llmStatus);
 
+  const conversations = useAppStore((s) => s.conversations);
   const [selectedAgent, setSelectedAgent] = useState<AgentType | null>(null);
-  const [feedItems] = useState<FeedItem[]>([]);
+
+  const feedItems = useMemo(() => {
+    const items: FeedItem[] = [];
+    for (const conv of conversations) {
+      for (const msg of conv.messages) {
+        const agentId = msg.agentType ?? conv.activeAgent ?? 'general';
+        if (msg.role === 'user') {
+          items.push({
+            id: msg.id,
+            agentId,
+            action: 'received message',
+            detail: msg.content.slice(0, 80),
+            timestamp: msg.timestamp,
+          });
+        } else if (msg.role === 'assistant') {
+          items.push({
+            id: msg.id,
+            agentId,
+            action: 'replied',
+            detail: msg.content.slice(0, 80),
+            timestamp: msg.timestamp,
+          });
+        } else if (msg.role === 'tool') {
+          const toolId = msg.toolCall?.toolId ?? 'tool';
+          items.push({
+            id: msg.id,
+            agentId,
+            action: `called ${toolId}`,
+            detail: msg.toolResult?.success ? 'success' : msg.toolResult?.error?.slice(0, 60),
+            timestamp: msg.timestamp,
+          });
+        }
+      }
+    }
+    items.sort((a, b) => b.timestamp - a.timestamp);
+    return items.slice(0, 50);
+  }, [conversations]);
 
   const handleAgentClick = (agentId: AgentType) => {
     setSelectedAgent(agentId);
-    setActiveAgent(agentId);
+    switchAgent(agentId);
   };
 
   const statusColor =
@@ -57,13 +93,13 @@ export function MissionControl() {
       </header>
 
       {/* Mission control split */}
-      <div className="mission-control">
+      <div className="flex h-[calc(100dvh-3rem)] overflow-hidden">
         {/* Dashboard side */}
-        <div className="mission-control-dashboard">
+        <div className="flex-1 overflow-y-auto p-6 min-w-0">
           <h2 className="text-lg font-semibold text-text-primary mb-4">Team Dashboard</h2>
 
           {/* Agent grid */}
-          <div className="dashboard-grid">
+          <div className="grid grid-cols-2 gap-4 max-md:grid-cols-1">
             {AGENT_IDS.map((agentId) => (
               <AgentCard
                 key={agentId}

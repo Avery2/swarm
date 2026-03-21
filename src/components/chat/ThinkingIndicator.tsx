@@ -1,7 +1,8 @@
 import type { AgentType } from '../../types/agent';
-import { Bot, Code2, ClipboardList, Palette } from 'lucide-react';
+import { Bot, Code2, ClipboardList, Palette, ListTodo } from 'lucide-react';
 
 const AGENT_CONFIG: Record<AgentType, { icon: typeof Bot; label: string; accentClass: string }> = {
+  manager: { icon: ListTodo, label: 'Manager', accentClass: 'text-primary-400' },
   general: { icon: Bot, label: 'General', accentClass: 'text-agent-general' },
   coder: { icon: Code2, label: 'Coder', accentClass: 'text-agent-coder' },
   pm: { icon: ClipboardList, label: 'PM', accentClass: 'text-agent-pm' },

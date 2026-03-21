@@ -10,6 +10,7 @@ export function routeMessage(userMessage: string): RouterDecision {
 
   // Score each agent based on keyword matches
   const scores: Record<AgentType, number> = {
+    manager: 0,
     coder: 0,
     pm: 0,
     designer: 0,

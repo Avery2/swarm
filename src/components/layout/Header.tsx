@@ -3,6 +3,7 @@ import { PanelLeft, PanelRight } from 'lucide-react';
 import type { AgentType } from '../../types/agent';
 
 const AGENT_LABELS: Record<AgentType, { label: string; colorClass: string }> = {
+  manager: { label: 'Manager', colorClass: 'bg-primary-400' },
   general: { label: 'General', colorClass: 'bg-agent-general' },
   coder: { label: 'Coder', colorClass: 'bg-agent-coder' },
   pm: { label: 'PM', colorClass: 'bg-agent-pm' },

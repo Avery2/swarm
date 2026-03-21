@@ -1,4 +1,5 @@
 import type { StateCreator } from 'zustand';
+import type { Artifact } from '../../types/tool';
 
 export type ActivePanel = 'chat' | 'canvas' | 'preview';
 export type Theme = 'dark' | 'light';
@@ -11,6 +12,7 @@ export interface UISlice {
   theme: Theme;
   settingsOpen: boolean;
   viewMode: ViewMode;
+  selectedArtifact: Artifact | null;
 
   toggleSidebar: () => void;
   setSidebarOpen: (open: boolean) => void;
@@ -21,6 +23,8 @@ export interface UISlice {
   toggleTheme: () => void;
   setSettingsOpen: (open: boolean) => void;
   setViewMode: (mode: ViewMode) => void;
+  openArtifact: (artifact: Artifact) => void;
+  closeArtifact: () => void;
 }
 
 const getInitialTheme = (): Theme => {
@@ -37,6 +41,7 @@ export const createUISlice: StateCreator<UISlice, [], [], UISlice> = (set) => ({
   theme: getInitialTheme(),
   settingsOpen: false,
   viewMode: 'dashboard',
+  selectedArtifact: null,
 
   toggleSidebar: () => set((s) => ({ sidebarOpen: !s.sidebarOpen })),
   setSidebarOpen: (open) => set({ sidebarOpen: open }),
@@ -59,4 +64,6 @@ export const createUISlice: StateCreator<UISlice, [], [], UISlice> = (set) => ({
     }),
   setSettingsOpen: (open) => set({ settingsOpen: open }),
   setViewMode: (mode) => set({ viewMode: mode }),
+  openArtifact: (artifact) => set({ selectedArtifact: artifact, rightPanelOpen: true }),
+  closeArtifact: () => set({ selectedArtifact: null, rightPanelOpen: false }),
 });

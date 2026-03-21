@@ -12,12 +12,18 @@ import {
   ClipboardList,
   Palette,
   Bot,
+  Briefcase,
 } from 'lucide-react';
 
 const AGENT_CONFIG: Record<
   AgentType,
   { icon: typeof Bot; colorClass: string; badgeClass: string }
 > = {
+  manager: {
+    icon: Briefcase,
+    colorClass: 'text-primary-400',
+    badgeClass: 'bg-primary-500/15 text-primary-400 border-primary-500/20',
+  },
   general: {
     icon: Bot,
     colorClass: 'text-agent-general',
@@ -40,7 +46,7 @@ const AGENT_CONFIG: Record<
   },
 };
 
-const ALL_AGENTS: AgentType[] = ['general', 'coder', 'pm', 'designer'];
+const ALL_AGENTS: AgentType[] = ['manager', 'general', 'coder', 'pm', 'designer'];
 
 export type ApprovalTier = 'once' | 'route' | 'all';
 

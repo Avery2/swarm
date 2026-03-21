@@ -14,13 +14,29 @@ export const useAppStore = create<AppStore>()((...a) => ({
   ...createLLMSlice(...a),
 }));
 
+/**
+ * Switch the active agent AND automatically switch to that agent's
+ * most recent conversation (or null if none exists).
+ */
+export function switchAgent(agent: AppStore['activeAgent']): void {
+  const state = useAppStore.getState();
+  state.setActiveAgent(agent);
+
+  // Find the most recent conversation for this agent
+  const agentConv = state.conversations
+    .filter((c) => c.activeAgent === agent)
+    .sort((a, b) => b.updatedAt - a.updatedAt)[0];
+
+  state.setActiveConversation(agentConv?.id ?? null);
+}
+
 export async function initializeStore(): Promise<void> {
   await requestPersistentStorage();
 
-  const lastAgent = localStorage.getItem('swarm-last-agent');
-  if (lastAgent && ['coder', 'pm', 'designer', 'general'].includes(lastAgent)) {
-    useAppStore.getState().setActiveAgent(lastAgent as AppStore['activeAgent']);
-  }
-
   await useAppStore.getState().hydrateConversations();
+
+  const lastAgent = localStorage.getItem('swarm-last-agent');
+  if (lastAgent && ['manager', 'coder', 'pm', 'designer', 'general'].includes(lastAgent)) {
+    switchAgent(lastAgent as AppStore['activeAgent']);
+  }
 }

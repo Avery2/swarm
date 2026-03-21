@@ -9,10 +9,16 @@ export interface ConversationSlice {
   conversations: Conversation[];
   activeConversationId: string | null;
 
-  createConversation: (title?: string) => string;
+  createConversation: (title?: string, agentType?: import('../../types/agent').AgentType) => string;
   setActiveConversation: (id: string | null) => void;
   deleteConversation: (id: string) => void;
   addMessage: (conversationId: string, message: Omit<Message, 'id' | 'timestamp'>) => void;
+  /** Add a pre-built message (with id/timestamp already set) */
+  pushMessage: (conversationId: string, message: Message) => void;
+  /** Append multiple pre-built messages at once */
+  pushMessages: (conversationId: string, messages: Message[]) => void;
+  /** Update the content of an existing message (for streaming tokens) */
+  updateMessageContent: (conversationId: string, messageId: string, content: string) => void;
   getActiveConversation: () => Conversation | undefined;
   hydrateConversations: () => Promise<void>;
 }
@@ -24,14 +30,14 @@ export const createConversationSlice: StateCreator<ConversationSlice, [], [], Co
   conversations: [],
   activeConversationId: null,
 
-  createConversation: (title) => {
+  createConversation: (title, agentType) => {
     const id = nanoid();
     const now = Date.now();
     const conversation: Conversation = {
       id,
       title: title || 'New conversation',
       messages: [],
-      activeAgent: 'general',
+      activeAgent: agentType ?? 'manager',
       createdAt: now,
       updatedAt: now,
     };
@@ -80,6 +86,49 @@ export const createConversationSlice: StateCreator<ConversationSlice, [], [], Co
     conversationRepo
       .update(conversationId, { updatedAt: fullMessage.timestamp })
       .catch(console.error);
+  },
+
+  pushMessage: (conversationId, message) => {
+    set((s) => ({
+      conversations: s.conversations.map((c) =>
+        c.id === conversationId
+          ? { ...c, messages: [...c.messages, message], updatedAt: message.timestamp }
+          : c,
+      ),
+    }));
+    messageRepo.add(message).catch(console.error);
+    conversationRepo.update(conversationId, { updatedAt: message.timestamp }).catch(console.error);
+  },
+
+  pushMessages: (conversationId, messages) => {
+    if (messages.length === 0) return;
+    const updatedAt = messages[messages.length - 1]!.timestamp;
+    set((s) => ({
+      conversations: s.conversations.map((c) =>
+        c.id === conversationId
+          ? { ...c, messages: [...c.messages, ...messages], updatedAt }
+          : c,
+      ),
+    }));
+    for (const msg of messages) {
+      messageRepo.add(msg).catch(console.error);
+    }
+    conversationRepo.update(conversationId, { updatedAt }).catch(console.error);
+  },
+
+  updateMessageContent: (conversationId, messageId, content) => {
+    set((s) => ({
+      conversations: s.conversations.map((c) =>
+        c.id === conversationId
+          ? {
+              ...c,
+              messages: c.messages.map((m) =>
+                m.id === messageId ? { ...m, content } : m,
+              ),
+            }
+          : c,
+      ),
+    }));
   },
 
   getActiveConversation: () => {

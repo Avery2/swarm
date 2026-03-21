@@ -1,11 +1,20 @@
 import type { AgentType, AgentRuntimeState } from '../../types/agent';
-import { Bot, Code2, ClipboardList, Palette, Wrench, Zap } from 'lucide-react';
+import { Bot, Briefcase, Code2, ClipboardList, Palette, Wrench, Zap } from 'lucide-react';
 
-const AGENT_META: Record<AgentType, { icon: typeof Bot; label: string; cardClass: string }> = {
-  coder: { icon: Code2, label: 'Coder', cardClass: 'agent-card-coder' },
-  pm: { icon: ClipboardList, label: 'PM', cardClass: 'agent-card-pm' },
-  designer: { icon: Palette, label: 'Designer', cardClass: 'agent-card-designer' },
-  general: { icon: Bot, label: 'General', cardClass: 'agent-card-general' },
+const AGENT_META: Record<AgentType, { icon: typeof Bot; label: string; borderColor: string; activeGlow: string }> = {
+  manager: { icon: Briefcase, label: 'Manager', borderColor: 'border-l-primary-400', activeGlow: 'shadow-glow-primary' },
+  coder: { icon: Code2, label: 'Coder', borderColor: 'border-l-agent-coder', activeGlow: 'shadow-glow-coder' },
+  pm: { icon: ClipboardList, label: 'PM', borderColor: 'border-l-agent-pm', activeGlow: 'shadow-glow-pm' },
+  designer: { icon: Palette, label: 'Designer', borderColor: 'border-l-agent-designer', activeGlow: 'shadow-glow-designer' },
+  general: { icon: Bot, label: 'General', borderColor: 'border-l-agent-general', activeGlow: 'shadow-glow-general' },
+};
+
+const PROGRESS_COLORS: Record<AgentType, string> = {
+  manager: 'bg-primary-400',
+  coder: 'bg-agent-coder',
+  pm: 'bg-agent-pm',
+  designer: 'bg-agent-designer',
+  general: 'bg-agent-general',
 };
 
 interface AgentCardProps {
@@ -39,21 +48,18 @@ export function AgentCard({
       : 'Idle';
 
   const dotClass = state.isThinking
-    ? 'agent-dot agent-dot-thinking'
+    ? 'w-2 h-2 rounded-full bg-warning-400 animate-pulse-dot'
     : state.currentIteration > 0
-      ? 'agent-dot agent-dot-responding'
-      : 'agent-dot agent-dot-idle';
+      ? 'w-2 h-2 rounded-full bg-success-400'
+      : 'w-2 h-2 rounded-full bg-gray-500';
 
-  const stateClass = state.isThinking
-    ? 'agent-card-thinking'
-    : state.currentIteration > 0
-      ? 'agent-card-working'
-      : 'agent-card-idle';
+  const isWorking = state.isThinking || state.currentIteration > 0;
+  const borderLeft = isWorking ? meta.borderColor : 'border-l-transparent';
 
   return (
     <div
       onClick={onClick}
-      className={`agent-card ${meta.cardClass} ${stateClass} ${isSelected ? 'agent-card-active' : ''}`}
+      className={`bg-surface-raised border border-border-subtle rounded-lg p-4 transition-all duration-200 hover:border-border-strong cursor-pointer border-l-2 min-w-[280px] ${borderLeft} ${state.isThinking ? 'animate-pulse-dot' : ''} ${isSelected ? `bg-surface-overlay border-border-strong ${meta.activeGlow}` : ''}`}
     >
       {/* Header */}
       <div className="flex items-center justify-between mb-2">
@@ -71,9 +77,9 @@ export function AgentCard({
 
       {/* Progress bar if working */}
       {state.currentIteration > 0 && (
-        <div className={`progress-bar mb-3 progress-bar-${agentId}`}>
+        <div className="h-1.5 w-full rounded-full bg-surface-inset overflow-hidden mb-3">
           <div
-            className="progress-bar-fill"
+            className={`h-full rounded-full transition-all duration-300 ease-out ${PROGRESS_COLORS[agentId]}`}
             style={{ width: `${Math.min((state.currentIteration / 8) * 100, 100)}%` }}
           />
         </div>
@@ -86,10 +92,10 @@ export function AgentCard({
 
       {/* Footer metrics */}
       <div className="flex items-center gap-4 pt-2 border-t border-border-subtle">
-        <span className="metric-chip">
+        <span className="inline-flex items-center gap-1 text-2xs text-text-tertiary font-mono">
           <Wrench size={10} /> {toolCount} active
         </span>
-        <span className="metric-chip">
+        <span className="inline-flex items-center gap-1 text-2xs text-text-tertiary font-mono">
           <Zap size={10} /> {tokenCount}/{maxTokens}
         </span>
       </div>

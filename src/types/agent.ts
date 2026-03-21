@@ -1,4 +1,4 @@
-export type AgentType = 'coder' | 'pm' | 'designer' | 'general';
+export type AgentType = 'manager' | 'coder' | 'pm' | 'designer' | 'general';
 
 export interface AgentDefinition {
   id: AgentType;

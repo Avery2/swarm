@@ -91,7 +91,7 @@ export function buildHandoffMessages(
   return [contextMessage];
 }
 
-const VALID_AGENT_TYPES = new Set<string>(['coder', 'pm', 'designer', 'general']);
+const VALID_AGENT_TYPES = new Set<string>(['manager', 'coder', 'pm', 'designer', 'general']);
 
 function isValidAgentType(value: string): value is AgentType {
   return VALID_AGENT_TYPES.has(value);

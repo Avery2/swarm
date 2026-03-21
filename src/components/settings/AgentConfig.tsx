@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useState, useCallback } from 'react';
 import { agentDefinitions } from '../../agents/definitions';
 import type { AgentType } from '../../types/agent';
-import { Bot, Code2, ClipboardList, Palette, ChevronDown, ChevronRight } from 'lucide-react';
+import { Bot, Code2, ClipboardList, Palette, ListTodo, ChevronDown, ChevronRight } from 'lucide-react';
 
 const AGENT_META: Record<AgentType, { icon: typeof Bot; colorClass: string }> = {
+  manager: { icon: ListTodo, colorClass: 'text-primary-400' },
   general: { icon: Bot, colorClass: 'text-agent-general' },
   coder: { icon: Code2, colorClass: 'text-agent-coder' },
   pm: { icon: ClipboardList, colorClass: 'text-agent-pm' },
@@ -12,6 +13,13 @@ const AGENT_META: Record<AgentType, { icon: typeof Bot; colorClass: string }> = 
 
 export function AgentConfig() {
   const [expandedAgent, setExpandedAgent] = useState<AgentType | null>(null);
+  const [editedPrompts, setEditedPrompts] = useState<Partial<Record<AgentType, string>>>({});
+
+  const handlePromptChange = useCallback((agentId: AgentType, value: string) => {
+    setEditedPrompts((prev) => ({ ...prev, [agentId]: value }));
+    // Update the agent definition in place so changes take effect immediately
+    agentDefinitions[agentId] = { ...agentDefinitions[agentId], systemPrompt: value };
+  }, []);
 
   return (
     <div className="flex flex-col gap-3">
@@ -42,13 +50,13 @@ export function AgentConfig() {
 
             {isExpanded && (
               <div className="border-t border-border px-4 py-3 flex flex-col gap-3">
-                {/* System prompt (read-only display for now) */}
+                {/* System prompt */}
                 <div>
                   <label className="text-xs font-medium text-text-secondary">System Prompt</label>
                   <textarea
-                    defaultValue={agent.systemPrompt}
-                    readOnly
-                    className="mt-1 w-full resize-none rounded-md border border-border bg-surface-inset px-3 py-2 font-mono text-xs text-text-secondary leading-relaxed focus:outline-none"
+                    value={editedPrompts[agentId] ?? agent.systemPrompt}
+                    onChange={(e) => handlePromptChange(agentId, e.target.value)}
+                    className="mt-1 w-full resize-y rounded-md border border-border bg-surface-inset px-3 py-2 font-mono text-xs text-text-secondary leading-relaxed focus:outline-none focus:ring-1 focus:ring-primary-500"
                     rows={6}
                   />
                 </div>

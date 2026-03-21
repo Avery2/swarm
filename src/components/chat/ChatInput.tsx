@@ -1,9 +1,11 @@
 import { useRef, useState, useCallback, type KeyboardEvent } from 'react';
 import { useAppStore } from '../../store/app-store';
+import { useChat } from '../../hooks/use-chat';
 import { SendHorizonal } from 'lucide-react';
 import type { AgentType } from '../../types/agent';
 
 const AGENT_PLACEHOLDER: Record<AgentType, string> = {
+  manager: 'What can I help you with?',
   general: 'Ask anything...',
   coder: 'Ask the Coder agent...',
   pm: 'Ask the PM agent...',
@@ -11,6 +13,7 @@ const AGENT_PLACEHOLDER: Record<AgentType, string> = {
 };
 
 const AGENT_BORDER: Record<AgentType, string> = {
+  manager: 'focus-within:border-primary-500/40',
   general: 'focus-within:border-agent-general/40',
   coder: 'focus-within:border-agent-coder/40',
   pm: 'focus-within:border-agent-pm/40',
@@ -21,30 +24,21 @@ export function ChatInput() {
   const [value, setValue] = useState('');
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const activeAgent = useAppStore((s) => s.activeAgent);
-  const activeConversationId = useAppStore((s) => s.activeConversationId);
-  const addMessage = useAppStore((s) => s.addMessage);
-  const createConversation = useAppStore((s) => s.createConversation);
+  const llmStatus = useAppStore((s) => s.llmStatus);
+  const isThinking = useAppStore((s) => s.agentState[s.activeAgent].isThinking);
+  const { sendMessage } = useChat();
 
   const handleSend = useCallback(() => {
     const trimmed = value.trim();
     if (!trimmed) return;
 
-    let convId = activeConversationId;
-    if (!convId) {
-      convId = createConversation(trimmed.slice(0, 40));
-    }
-
-    addMessage(convId, {
-      conversationId: convId,
-      role: 'user',
-      content: trimmed,
-    });
+    sendMessage(trimmed);
 
     setValue('');
     if (textareaRef.current) {
       textareaRef.current.style.height = 'auto';
     }
-  }, [value, activeConversationId, addMessage, createConversation]);
+  }, [value, sendMessage]);
 
   const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Enter' && !e.shiftKey) {
@@ -78,7 +72,7 @@ export function ChatInput() {
           />
           <button
             onClick={handleSend}
-            disabled={!value.trim()}
+            disabled={!value.trim() || isThinking || (llmStatus !== 'ready' && llmStatus !== 'generating')}
             className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary-600 text-white transition-colors hover:bg-primary-500 disabled:opacity-30 disabled:hover:bg-primary-600"
           >
             <SendHorizonal size={14} />

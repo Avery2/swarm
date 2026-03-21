@@ -1,6 +1,9 @@
 import { useAppStore } from '../../store/app-store';
+import { conversationRepo } from '../../db/repositories/conversations';
+import { messageRepo } from '../../db/repositories/messages';
 import { Download, Upload, Trash2 } from 'lucide-react';
 import { useState } from 'react';
+import type { Conversation } from '../../types/conversation';
 
 export function DataConfig() {
   const conversations = useAppStore((s) => s.conversations);
@@ -26,16 +29,26 @@ export function DataConfig() {
       if (!file) return;
       try {
         const text = await file.text();
-        const data = JSON.parse(text);
+        const data = JSON.parse(text) as Conversation[];
         if (!Array.isArray(data)) {
           alert('Invalid file format: expected an array of conversations.');
           return;
         }
-        // For now, just log success -- full import requires DB integration
-        console.log('Imported', data.length, 'conversations');
-        alert(`Imported ${data.length} conversations. Refresh to see changes.`);
+        // Persist each conversation and its messages to IndexedDB
+        for (const conv of data) {
+          await conversationRepo.create({
+            ...conv,
+            messages: [],
+          } as Conversation);
+          if (conv.messages?.length) {
+            await messageRepo.bulkAdd(conv.messages);
+          }
+        }
+        // Refresh the in-memory store
+        await useAppStore.getState().hydrateConversations();
+        alert(`Imported ${data.length} conversations successfully.`);
       } catch {
-        alert('Failed to parse file. Please ensure it is valid JSON.');
+        alert('Failed to parse or import file. Please ensure it is valid JSON.');
       }
     };
     input.click();

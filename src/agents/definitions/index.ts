@@ -1,10 +1,12 @@
 import type { AgentDefinition, AgentType } from '@/types/agent';
+import { managerAgent } from './manager';
 import { coderAgent } from './coder';
 import { pmAgent } from './pm';
 import { designerAgent } from './designer';
 import { generalAgent } from './general';
 
 export const agentDefinitions: Record<AgentType, AgentDefinition> = {
+  manager: managerAgent,
   coder: coderAgent,
   pm: pmAgent,
   designer: designerAgent,
@@ -27,4 +29,4 @@ export function getDefaultEnabledTools(type: AgentType): Set<string> {
   return new Set(agent.tools);
 }
 
-export { coderAgent, pmAgent, designerAgent, generalAgent };
+export { managerAgent, coderAgent, pmAgent, designerAgent, generalAgent };
