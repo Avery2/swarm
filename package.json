@@ -11,7 +11,7 @@
     "test:run": "vitest run"
   },
   "dependencies": {
-    "@excalidraw/excalidraw": "^0.18.0",
+    "@excalidraw/excalidraw": "^0.18.1",
     "@mlc-ai/web-llm": "^0.2.78",
     "@monaco-editor/react": "^4.7.0",
     "@posthog/react": "^1.8.2",
