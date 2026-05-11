@@ -17,7 +17,7 @@
     "@posthog/react": "^1.8.2",
     "dexie": "^4.0.11",
     "lucide-react": "^0.474.0",
-    "mermaid": "^11.4.1",
+    "mermaid": "^11.15.0",
     "nanoid": "^5.1.2",
     "posthog-js": "^1.363.1",
     "quickjs-emscripten": "^0.32.0",
